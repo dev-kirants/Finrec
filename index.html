@@ -15,6 +15,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
@@ -55,6 +56,9 @@ textarea{width:100%;min-height:220px;font-family:ui-monospace,monospace;font-siz
 #pinset{max-width:340px;margin:16vh auto;padding:0 20px;text-align:center}#pinset form{flex-direction:column;align-items:stretch;gap:10px}
 .pincode{font-size:34px;letter-spacing:.6em;text-align:center;font-weight:800;padding:12px 0 12px .6em}
 .hide{display:none!important}
+  .lt{overflow-x:auto}.lt input{width:100%;min-width:84px;padding:6px}.lt td,.lt th{padding:5px 4px}
+tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--pri) 9%,transparent)}
+.dur{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.dur button{border:1px solid var(--line);background:transparent;color:var(--mut);padding:6px 12px;border-radius:99px;cursor:pointer;font-weight:700;font-size:12.5px}.dur button.on{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent}
 #landing{min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden;
   background:radial-gradient(circle at 12% 18%,color-mix(in srgb,var(--pri) 20%,transparent),transparent 42%),radial-gradient(circle at 88% 82%,color-mix(in srgb,var(--pri2) 20%,transparent),transparent 42%),var(--bg)}
 .lorb{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(70px);opacity:.45;animation:lfloat 9s ease-in-out infinite}
@@ -244,6 +248,7 @@ const SUPABASE_URL="https://mefpkvaauqoqmquoajlf.supabase.co", SUPABASE_KEY="eyJ
     <h1>Atisaya <span class="mut">· finrec</span></h1>
     <span id="sync" class="mut">Saved</span>
     <span class="dots"><button class="dot" style="background:#4f46e5" onclick="accent('indigo')" aria-label="Indigo"></button><button class="dot" style="background:#059669" onclick="accent('emerald')" aria-label="Emerald"></button><button class="dot" style="background:#ea580c" onclick="accent('sunset')" aria-label="Sunset"></button><button class="dot" style="background:#0284c7" onclick="accent('ocean')" aria-label="Ocean"></button></span>
+    <button class="btn ghost" id="hidebtn" onclick="toggleHide()">Hide numbers</button>
     <button class="btn ghost" onclick="toggleTheme()">Light/Dark</button>
     <button class="btn ghost" onclick="logout()">Log out</button>
   </header>
@@ -283,7 +288,7 @@ function saveCfg(f){const o=fd(f),url=o.url.trim().replace(/\/$/,''),key=o.key.t
   if(key.length<20){$('cmsg').textContent='That key looks too short. Use the copy button in Supabase.';return false}
   localStorage.setItem('wt_cfg',JSON.stringify({url,key}));location.reload();return false}
 const ck=()=>'wt_cache_'+user.id;
-let S,user,tab=localStorage.getItem('wt_tab')||'dash',charts=[],timer,txMo='all',per='month';
+let S,user,tab=localStorage.getItem('wt_tab')||'dash',charts=[],timer,txMo='all',per='month',HIDE=localStorage.getItem('wt_hide')==='1',DUR=localStorage.getItem('wt_dur')||'1y';
 
 /* ---------- default data ---------- */
 const CATS=['Salary','Business','Interest','Dividends','Rent','Food & Dining','Groceries','Transport','Bills & Utilities','Shopping','Health','Education','Entertainment','Travel','Insurance','Taxes','Other'];
@@ -427,6 +432,10 @@ async function enterApp(){
   await loadState();if(S)go(tab);
   if(S)startPriceSync();
 }
+function toggleHide(){HIDE=!HIDE;localStorage.setItem('wt_hide',HIDE?'1':'0');if(S)go(tab)}
+function setDur(k){DUR=k;localStorage.setItem('wt_dur',k);go('dash')}
+const DURS={'1w':'1 Week','1m':'1 Month','3m':'3 Months','6m':'6 Months','1y':'1 Year'};
+const durBar=()=>`<div class="dur">${Object.entries(DURS).map(([k,l])=>`<button type="button" class="${DUR===k?'on':''}" onclick="setDur('${k}')">${l}</button>`).join('')}</div>`;
 function toggleTheme(){const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.setItem('wt_theme',t);if(S)go(tab)}
 
 function valid(o){if(!o||typeof o!=='object'||typeof o.cur!=='string')return false;
@@ -435,7 +444,8 @@ function valid(o){if(!o||typeof o!=='object'||typeof o.cur!=='string')return fal
   o.budget=o.budget||{};o.ibudget=o.ibudget||{};o.targets=o.targets||[];
   if(!o.next)o.next=Math.max(0,...[...o.accounts,...o.assets,...o.debts,...o.txs].map(x=>+x.id||0))+1;return true}
 /* ---------- helpers ---------- */
-const fmt=n=>{n=r2(+n||0);return(n<0?'-':'')+S.cur+Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2})};
+const fmtRaw=n=>{n=r2(+n||0);return(n<0?'-':'')+S.cur+Math.abs(n).toLocaleString(undefined,{maximumFractionDigits:2})};
+const fmt=n=>HIDE?S.cur+'•••••':fmtRaw(n);
 const acct=id=>S.accounts.find(a=>a.id==id);
 const sum=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
 const opts=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
@@ -712,7 +722,7 @@ function bump(id){const n=+prompt('Amount to ADD to this liability');const d=S.d
 function accent(a){document.documentElement.dataset.accent=a;localStorage.setItem('wt_accent',a);if(S)go(tab)}
 /* ---------- views ---------- */
 function go(t){
-  tab=t;localStorage.setItem('wt_tab',t);
+  tab=t;localStorage.setItem('wt_tab',t);const hb=$('hidebtn');if(hb)hb.textContent=HIDE?'Show numbers':'Hide numbers';
   $('nav').innerHTML=TABS.map(([k,l])=>(NAVG[k]?`<div class="ngrp">${NAVG[k]}</div>`:'')+`<button class="${k===t?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   let gp='';for(const[k]of TABS){if(NAVG[k])gp=NAVG[k];if(k===t)break}const tl=(TABS.find(x=>x[0]===t)||[])[1]||'';
   charts.forEach(c=>c.destroy());charts=[];
@@ -853,7 +863,7 @@ function qInvSave(keep){const I=q.inv||{},a=qInvAsset(),p=a||I.pick;
   toast('Invested '+fmt(amt)+' in '+p.name);syncPrices(0);
   if(keep){$('qamt').value='';I.qty=0;qInvRender();qInvPrice()}else qc();go(tab)}
 /* SIP set-up for an existing holding */
-function smc(){const m=$('sm');if(m)m.classList.add('hide')}
+function smc(){const m=$('sm');if(m)m.classList.add('hide');const b=$('sbody');if(b){b.style.maxWidth='';b.style.maxHeight='';b.style.overflowY=''}}
 function sipModal(id){const a=S.assets.find(x=>x.id==id);if(!a)return;const sp=a.sip&&!a.sip.stopped?a.sip:null,ac=sp&&sp.acct?sp.acct:(S.accounts[0]?S.accounts[0].id:0);
   $('sbody').innerHTML=`<h3 style="margin:0">${sp?'Edit SIP':'Start a SIP'} · ${esc(a.name)}</h3>
   <div class="mut">${a.qty?'Current holding: '+(+a.qty).toLocaleString(undefined,{maximumFractionDigits:4})+' units · value '+fmt(a.val)+'. ':''}Each month on the SIP date the amount is taken from your account and units are added at that day\'s NAV.</div>
@@ -868,6 +878,50 @@ function sipSave(id){const a=S.assets.find(x=>x.id==id);if(!a)return;const amt=+
   if(!(amt>0)){toast('Enter the monthly SIP amount');return}if(!st){toast('Choose the start date');return}if(en&&en<st){toast('End date is before the start date');return}
   ensureLots(a);a.sip={amt,day,start:st,end:en||'',acct:ac,dfrom:sipDfrom(st),skip:[],wait:0};
   save();smc();go('assets');sipProcess().then(()=>syncPrices(0));toast('SIP saved')}
+/* ---------- edit an investment: mutual fund, stock, P2P loan, other ---------- */
+function elCalc(i,st){const u=+$('el_u'+i).value,v=+(st?$('el_p'+i):$('el_a'+i)).value,t=$('el_t'+i);if(!t)return;t.textContent=st?fmt(u*v):(u>0?(v/u).toFixed(4):'-')}
+function assetEdit(id){const a=S.assets.find(x=>x.id==id);if(!a)return;const sb=$('sbody');sb.style.maxWidth='640px';sb.style.maxHeight='90vh';sb.style.overflowY='auto';
+  const kn=a.kind==='p2p'?'P2P loan':a.kind==='stock'?'stock':a.kind==='mf'?'mutual fund':'holding',st=a.kind==='stock',
+  base=`<div class="row"><label style="flex:1">Name<input id="ea_n" value="${esc(a.name)}"></label><label>Class<select id="ea_c">${[...new Set([a.cls,...S.classes])].map(c=>`<option ${c===a.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div>`;let body='';
+  if(a.kind==='stock'||a.kind==='mf'){ensureLots(a);
+    body=`<div class="mut">Edit each purchase below. Changing an amount or date also updates the linked bank entry. Live price is fetched automatically.</div><div class="lt"><table><tr><th>Date</th>${st?'<th>Qty</th><th>Price</th><th class="num">Amount</th>':'<th>Amount</th><th>Units</th><th class="num">NAV</th>'}<th></th></tr>
+    ${a.lots.map((l,i)=>`<tr><td>${l.sip?esc(l.date):`<input type="date" id="el_d${i}" value="${esc(l.date)}">`}</td>${st
+      ?`<td><input id="el_u${i}" type="number" step="any" value="${l.units}" oninput="elCalc(${i},1)"></td><td><input id="el_p${i}" type="number" step="any" value="${l.nav}" oninput="elCalc(${i},1)"></td><td class="num" id="el_t${i}">${fmt(l.amt)}</td>`
+      :`<td><input id="el_a${i}" type="number" step="any" value="${l.amt}" oninput="elCalc(${i},0)"></td><td><input id="el_u${i}" type="number" step="any" value="${l.units}" oninput="elCalc(${i},0)"></td><td class="num" id="el_t${i}">${(+l.nav).toFixed(4)}</td>`}
+      <td><button class="x" onclick="elDel(${a.id},${i})" title="Remove this purchase" aria-label="Remove">&#10005;</button></td></tr>`).join('')}</table></div>
+    ${a.sip?'<div class="mut">SIP instalments keep their date (change the SIP itself with the SIP button). Amount and units can be corrected.</div>':''}`}
+  else if(a.kind==='p2p'){const p=a.p2p,lock=p.rec.length>0,dis=lock?'disabled':'',lt=p.lendTx&&S.txs.find(x=>x.id===p.lendTx);
+    body=(lock?'<div class="mut">Loan terms are locked because instalments are already received. Press &#8630; on the received instalments to undo them, then edit the terms. Name, class and the receiving account can always be changed.</div>':'')+
+    `<div class="row"><label>Amount lent<input id="ea_p" type="number" step="any" min="0" value="${p.P}" ${dis}></label><label>Rate % p.a.<input id="ea_r" type="number" step="any" min="0" value="${p.rate}" ${dis}></label><label>Months<input id="ea_m" type="number" min="1" step="1" value="${p.n}" ${dis}></label></div>
+    <div class="row"><label>Start date<input id="ea_s" type="date" value="${esc(p.start)}" ${dis}></label><label>Repayment<select id="ea_md" ${dis}>${Object.entries(P2M).map(([k,l])=>`<option value="${k}" ${p.mode===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label><label>Interest type<select id="ea_ty" ${dis}><option value="red" ${p.rtype!=='flat'?'selected':''}>Reducing balance</option><option value="flat" ${p.rtype==='flat'?'selected':''}>Flat</option></select></label></div>
+    <div class="row"><label>Receive instalments into<select id="ea_ac">${S.accounts.map(x=>`<option value="${x.id}" ${x.id==p.acct?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>${lt?`<label>Lent from<select id="ea_lf" ${dis}>${S.accounts.map(x=>`<option value="${x.id}" ${x.id==lt.acct?'selected':''}>${esc(x.name)} (${fmt(x.bal)})</option>`).join('')}</select></label>`:''}</div>`}
+  else body=`<div class="row"><label>Invested<input id="ea_i" type="number" step="any" value="${a.inv}"></label><label>Current value<input id="ea_v" type="number" step="any" value="${a.val}"></label></div>`;
+  sb.innerHTML=`<h3 style="margin:0">Edit ${kn}</h3>${base}${body}<div class="row"><button class="btn" onclick="assetEditSave(${a.id})">Save changes</button><button class="btn ghost" onclick="smc()">Cancel</button></div>`;
+  $('sm').classList.remove('hide')}
+function elDel(id,i){const a=S.assets.find(x=>x.id==id),l=a&&a.lots[i];if(!l)return;
+  if(l.tx){const t=S.txs.find(x=>x.id===l.tx);if(t){smc();delInvest(t);return}}
+  if(a.lots.length<2&&!a.sip){toast('To remove the whole holding use the ✕ button in the list');return}
+  if(!confirm('Remove this purchase from the holding?'))return;a.lots.splice(i,1);relot(a);save();go(tab);assetEdit(id)}
+function assetEditSave(id){const a=S.assets.find(x=>x.id==id);if(!a)return;
+  const name=$('ea_n').value.trim(),cls=$('ea_c').value;if(!name){toast('Enter a name');return}
+  const snap=JSON.stringify({a:S.accounts,t:S.txs,s:S.assets}),fail=m=>{const o=JSON.parse(snap);S.accounts=o.a;S.txs=o.t;S.assets=o.s;toast(m)},
+  sync=(t,nv)=>{const er=chk({...t,...nv},t);if(er)return er;apply(t,-1);Object.assign(t,nv);apply(t);return''};
+  if(a.kind==='stock'||a.kind==='mf'){const st=a.kind==='stock';
+    for(let i=0;i<a.lots.length;i++){const l=a.lots[i],d=l.sip?l.date:$('el_d'+i).value,u=+$('el_u'+i).value;let am,nv;
+      if(st){nv=+$('el_p'+i).value;am=+(u*nv).toFixed(2)}else{am=+$('el_a'+i).value;nv=u>0?am/u:0}
+      if(!d||!(u>0)||!(am>0)||!(nv>0)){fail('Purchase '+(i+1)+': enter date, units and amount');return}
+      const t=l.tx&&S.txs.find(x=>x.id===l.tx);if(t&&(+t.amount!==am||t.date!==d||+t.qty!==u||+t.px!==nv)){const er=sync(t,{amount:am,date:d,qty:u,px:nv});if(er){fail(er);return}}
+      l.date=d;l.units=u;l.amt=am;l.nav=nv}
+    a.lots.sort((x,y)=>x.date.localeCompare(y.date));a.name=name;a.cls=cls;relot(a)}
+  else if(a.kind==='p2p'){const p=a.p2p;a.name=name;a.cls=cls;p.acct=+$('ea_ac').value;
+    if(!p.rec.length){const P=+$('ea_p').value,rt=+$('ea_r').value,n=Math.round(+$('ea_m').value),sd=$('ea_s').value;
+      if(!(P>0)||!(rt>=0)||!(n>=1)||!sd){fail('Enter amount, rate, months and start date');return}
+      const t=p.lendTx&&S.txs.find(x=>x.id===p.lendTx);
+      if(t){const er=sync(t,{amount:P,date:sd,acct:+$('ea_lf').value,note:'Lent to '+name});if(er){fail(er);return}}
+      Object.assign(p,{P,rate:rt,n,start:sd,mode:$('ea_md').value,rtype:$('ea_ty').value});a.inv=a.val=P;a.buyDate=sd}
+    else{const t=p.lendTx&&S.txs.find(x=>x.id===p.lendTx);if(t)t.note='Lent to '+name}}
+  else{const iv=+$('ea_i').value,vv=+$('ea_v').value;if(!(iv>=0)||!(vv>=0)){fail('Enter valid amounts');return}a.name=name;a.cls=cls;a.inv=iv;a.val=vv}
+  save();smc();go(tab);toast('Saved');if(a.kind==='stock'||a.kind==='mf')syncPrices(0)}
 function assetForm(){return`<form id="af2" onsubmit="return addAsset(this)">
   <label>Class<select name="cls" onchange="assetKind(this.form)">${opts(S.classes)}</select></label>
   <div class="fs" data-k="manual"><label>Name<input name="name" placeholder="e.g. Gold coin"></label>
@@ -911,7 +965,7 @@ const dayPL=a=>(a.kind==='stock'||a.kind==='mf')&&a.prev>0&&a.px>0?a.qty*(a.px-a
 const dayPLs=(L=S.assets)=>{let pl=0,base=0;L.forEach(a=>{if(dayPL(a)||a.prev>0&&a.px>0){pl+=dayPL(a);base+=a.qty*a.prev}});return{pl,pct:base?pl/base*100:0,has:L.some(a=>a.prev>0&&a.px>0)}};
 let AF='';const AK=[['mf','Mutual Funds'],['stock','Stocks'],['p2p','P2P'],['manual','Others']],inAF=a=>a.kind===AF;
 const setAF=k=>{AF=AF===k?'':k;$('ahold').innerHTML=assetTable()},
-  recL=()=>S.assets.filter(a=>a.kind==='p2p').flatMap(a=>a.p2p.rec.map(r=>({...r,n:a.name,m:a.p2p.n}))),
+  recL=()=>S.assets.filter(a=>a.kind==='p2p').flatMap(a=>a.p2p.rec.map(r=>({...r,n:a.name,m:a.p2p.n,s0:a.p2p.start}))),
   hasTab=k=>S.assets.some(a=>a.kind===k);
 function assetKpi(){const A=S.assets,t=(k,l,v,sub,c)=>`<button type="button" class="atile${AF===k?' on':''}" onclick="setAF('${k}')"><span class="mut">${l}</span><b>${v}</b><span class="${c}">${sub}</span></button>`;
   return A.length?`<div class="atiles">${AK.filter(([k])=>hasTab(k)).map(([k,l])=>{
@@ -925,13 +979,13 @@ async function sipNow(){await sipProcess();syncPrices(0);if(S.assets.some(a=>a.s
 function sipPanel(){const L=S.assets.filter(a=>a.sip);if(!L.length)return'';
   return`<div class="sec"><h4>SIP &middot; ${fmt(L.filter(a=>!a.sip.stopped).reduce((x,a)=>x+a.sip.amt,0))} / month</h4><table><tr><th>Fund</th><th class="num">Monthly SIP</th><th>Date</th><th class="num">Instalments</th><th class="num">Invested</th><th class="num">Value</th><th>Status</th><th></th></tr>${L.map(a=>{const sp=a.sip,on=!sp.stopped,nx=on?sipNext(sp):'';
   return`<tr><td style="white-space:normal">${esc(a.name)}</td><td class="num">${fmt(sp.amt)}</td><td>${ord(sp.day)} of month</td><td class="num">${(a.lots||[]).length}</td><td class="num">${fmt(a.inv)}</td><td class="num">${fmt(a.val)}</td><td>${on?(sipDue(a).length?`<button class="btn" style="padding:4px 12px" onclick="sipNow()">Received · ${sipDue(a).length} due</button>${sp.wait?' <span class="r">needs funds</span>':''}`:'Active'+(nx?' · next '+nx:'')):'<span class="mut">Stopped</span>'}</td><td><button class="x" style="color:var(--pri)" onclick="sipModal(${a.id})" title="Edit SIP">⟳</button>${on?`<button class="x" style="color:var(--mut)" onclick="stopSip(${a.id})" title="Stop SIP">⏹</button>`:''}</td></tr>`}).join('')}</table></div>`}
-function p2pQuick(id,k){const a=S.assets.find(x=>x.id==id),s=a&&p2pSched(a).find(x=>x.k===k);if(!s||s.rec)return;
+function p2pQuick(id,k){const a=S.assets.find(x=>x.id==id),s=a&&p2pSched(a).find(x=>x.k===k);if(!s||s.rec||s.acc)return;
   if(!S.accounts.length){toast('Add a bank or cash account first');go('cash');return}
-  if(p2pPost(a,s,s.int,s.prin)){save();go(tab)}}
+  if(p2pPost(a,s,s.int,s.prin)){save();go(tab);toast('Received '+fmt(s.emi)+' · '+a.name+' · instalment '+s.k+' (tap ↶ to undo)')}}
 function dueP2P(){const D=S.assets.filter(a=>a.kind==='p2p').flatMap(a=>p2pSched(a).filter(x=>!x.rec&&!x.acc&&x.date<=today()).map(x=>({...x,a})));if(!D.length)return'';
-  return`<div class="sec"><h4>P2P due now</h4><table><tr><th>Due date</th><th>Loan</th><th class="num">Instalment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Total</th><th></th></tr>${D.map(x=>`<tr><td>${x.date}</td><td>${esc(x.a.name)}</td><td class="num">${x.k}/${x.a.p2p.n}</td><td class="num g">${fmt(x.int)}</td><td class="num">${fmt(x.prin)}</td><td class="num">${fmt(x.emi)}</td><td><button class="btn" style="padding:4px 12px" onclick="p2pQuick(${x.a.id},${x.k})">Received</button></td></tr>`).join('')}</table></div>`}
+  return`<div class="sec"><h4>P2P due now</h4><table><tr><th>Due date</th><th>Loan</th><th>Duration</th><th class="num">Instalment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Total</th><th></th></tr>${D.map(x=>`<tr class="clk" onclick="p2pQuick(${x.a.id},${x.k})" title="Click to record as received"><td>${x.date}</td><td>${esc(x.a.name)}</td><td>${p2pDur(x.a.p2p.start,x.date)}</td><td class="num">${x.k}/${x.a.p2p.n}</td><td class="num g">${fmt(x.int)}</td><td class="num">${fmt(x.prin)}</td><td class="num">${fmt(x.emi)}</td><td><button class="btn" style="padding:4px 12px" onclick="event.stopPropagation();p2pQuick(${x.a.id},${x.k})">Received</button></td></tr>`).join('')}</table></div>`}
 function recPanel(){const R=recL().sort((a,b)=>a.date<b.date?1:-1),I=sum(R,'int'),P=sum(R,'prin');
-  return R.length?`<div class="sec"><h4>P2P received</h4><table><tr><th>Date</th><th>Loan</th><th class="num">Instalment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Total</th></tr>${R.map(r=>`<tr><td>${r.date}</td><td>${esc(r.n)}</td><td class="num">${r.k}/${r.m}</td><td class="num g">${fmt(r.int)}</td><td class="num">${fmt(r.prin)}</td><td class="num">${fmt(r.int+r.prin)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td></td><td class="num g">${fmt(I)}</td><td class="num">${fmt(P)}</td><td class="num">${fmt(I+P)}</td></tr></table></div>`:''}
+  return R.length?`<div class="sec"><h4>P2P received</h4><table><tr><th>Received on</th><th>Loan</th><th>Duration</th><th class="num">Instalment</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Total</th></tr>${R.map(r=>`<tr><td>${r.date}</td><td>${esc(r.n)}</td><td>${p2pDur(r.s0,r.date)}</td><td class="num">${r.k}/${r.m}</td><td class="num g">${fmt(r.int)}</td><td class="num">${fmt(r.prin)}</td><td class="num">${fmt(r.int+r.prin)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td></td><td></td><td></td><td class="num g">${fmt(I)}</td><td class="num">${fmt(P)}</td><td class="num">${fmt(I+P)}</td></tr></table></div>`:''}
 function assetTable(){if(AF&&!hasTab(AF))AF='';return assetKpi()+(!AF?'':assetHold()+(AF==='mf'?sipPanel():AF==='p2p'?dueP2P()+p2pPanel()+recPanel():''))}
 function assetHold(){
   const g=a=>a.val-a.inv,any=S.assets.some(a=>a.kind==='stock'||a.kind==='mf');
@@ -943,10 +997,42 @@ function assetHold(){
   <td class="num">${lk?(a.px?`<span class="${FLASH[a.id]?'fl-'+FLASH[a.id]:''}">${a.kind==='stock'?'<span class="live"></span>':''}${pxf(a.px,d)}</span><div class="mut ${dc>=0?'g':'r'}">${dc?(dc>=0?'▲ +':'▼ ')+dc.toFixed(2)+' ('+(dc/a.prev*100).toFixed(2)+'%)':''}${a.kind==='mf'&&a.pxDate?' NAV '+esc(a.pxDate):''}${a.kind==='stock'&&a.pxTime?' <span class="mut">'+new Date(a.pxTime).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</span>':''}</div>`:'<span class="mut">fetching…</span> <button class="x" style="color:var(--pri)" onclick="syncPrices(1)" title="Retry">↻</button>'):'-'}</td>
   <td class="num">${fmt(a.inv)}</td>
   <td class="num">${a.kind==='p2p'?fmt(a.val):lk?fmt(a.val)+(dayPL(a)?`<div class="${dayPL(a)>=0?'g':'r'}" style="font-size:12px">${dayPL(a)>=0?'+':''}${fmt(dayPL(a))} today</div>`:''):`<input style="width:110px" type="number" step="any" value="${a.val}" onchange="S.assets.find(x=>x.id==${a.id}).val=+this.value;save();go('assets')">`}</td>
-  <td class="num ${g(a)>=0?'g':'r'}">${fmt(g(a))} (${a.inv?(g(a)/a.inv*100).toFixed(1):0}%)</td><td>${a.kind==='stock'||a.kind==='mf'?`<button class="x" style="color:var(--pri)" onclick="qe({type:'invest',asset:${a.id}})" title="Buy more" aria-label="Buy more">＋</button>`:''}${a.kind==='mf'?`<button class="x" style="color:var(--pri)" onclick="sipModal(${a.id})" title="${a.sip&&!a.sip.stopped?'Edit SIP':'Start SIP'}" aria-label="SIP">⟳</button>`:''}${a.sip&&!a.sip.stopped?`<button class="x" style="color:var(--mut)" onclick="stopSip(${a.id})" title="Stop SIP" aria-label="Stop SIP">⏹</button>`:''}${delBtn('assets',a.id)}</td></tr>`}).join('')}
+  <td class="num ${g(a)>=0?'g':'r'}">${fmt(g(a))} (${a.inv?(g(a)/a.inv*100).toFixed(1):0}%)</td><td>${a.kind==='stock'||a.kind==='mf'?`<button class="x" style="color:var(--pri)" onclick="qe({type:'invest',asset:${a.id}})" title="Buy more" aria-label="Buy more">＋</button>`:''}${a.kind==='mf'?`<button class="x" style="color:var(--pri)" onclick="sipModal(${a.id})" title="${a.sip&&!a.sip.stopped?'Edit SIP':'Start SIP'}" aria-label="SIP">⟳</button>`:''}${a.sip&&!a.sip.stopped?`<button class="x" style="color:var(--mut)" onclick="stopSip(${a.id})" title="Stop SIP" aria-label="Stop SIP">⏹</button>`:''}<button class="x" style="color:var(--pri)" onclick="assetEdit(${a.id})" title="Edit" aria-label="Edit">&#9998;</button>${delBtn('assets',a.id)}</td></tr>`}).join('')}
   </table>${assetBar()}`}
+/* ---------- Excel export / import (everything) ---------- */
+const XL_ARR=[['accounts','Accounts'],['assets','Assets'],['debts','Debts'],['txs','Transactions'],['targets','Targets']];
+const xlFlat=a=>a.map(o=>{const r={};Object.keys(o).forEach(k=>{const v=o[k];if(v===null||v===undefined)return;if(typeof v==='object')r[k+'#json']=JSON.stringify(v);else r[k]=v});return r});
+function xlBack(ws){return XLSX.utils.sheet_to_json(ws).map(r=>{const o={};Object.keys(r).forEach(c=>{let v=r[c];if(v===undefined||v==='')return;
+  if(c.endsWith('#json')){try{o[c.slice(0,-5)]=JSON.parse(v)}catch(e){}}else o[c]=v});return o})}
+function xlExport(){if(!window.XLSX){toast('Excel library did not load. Check your internet connection');return}
+  const wb=XLSX.utils.book_new(),add=(n,rows,hdr)=>XLSX.utils.book_append_sheet(wb,rows.length?XLSX.utils.json_to_sheet(rows):XLSX.utils.aoa_to_sheet([hdr||['(empty)']]),n);
+  const set=[];Object.keys(S).forEach(k=>{if(XL_ARR.some(x=>x[0]===k)||['cats','classes','budget','ibudget'].includes(k))return;const v=S[k];
+    if(v===null||v===undefined)return;set.push(typeof v==='object'?{key:k+'#json',value:JSON.stringify(v)}:{key:k,value:v})});
+  add('Settings',set,['key','value']);
+  XL_ARR.forEach(([k,n])=>add(n,xlFlat(S[k]||[])));
+  add('Categories',S.cats.map(c=>({Category:c})),['Category']);add('Asset Classes',S.classes.map(c=>({'Asset class':c})),['Asset class']);
+  const bc=[...new Set([...Object.keys(S.budget||{}),...Object.keys(S.ibudget||{})])];
+  add('Budget',bc.map(c=>({Category:c,'Spend limit':+S.budget[c]||0,'Income plan':+S.ibudget[c]||0})),['Category','Spend limit','Income plan']);
+  XLSX.writeFile(wb,'atisaya-finrec-backup-'+today()+'.xlsx');
+  toast('Exported '+S.txs.length+' transactions, '+S.accounts.length+' accounts, '+S.assets.length+' assets, '+S.debts.length+' liabilities')}
+async function xlImport(inp){const f=inp.files[0];inp.value='';if(!f)return;if(!window.XLSX){toast('Excel library did not load. Check your internet connection');return}
+  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'}),g=n=>wb.Sheets[n]?xlBack(wb.Sheets[n]):null,o={};
+    if(!wb.Sheets.Accounts||!wb.Sheets.Transactions){toast('This is not a finrec backup file');return}
+    (g('Settings')||[]).forEach(r=>{if(r.key===undefined)return;if(String(r.key).endsWith('#json')){try{o[String(r.key).slice(0,-5)]=JSON.parse(r.value)}catch(e){}}else o[r.key]=r.value});
+    if(typeof o.cur!=='string')o.cur=S.cur;
+    XL_ARR.forEach(([k,n])=>o[k]=g(n)||[]);
+    o.cats=(g('Categories')||[]).map(r=>String(r.Category)).filter(Boolean);o.classes=(g('Asset Classes')||[]).map(r=>String(r['Asset class'])).filter(Boolean);
+    o.budget={};o.ibudget={};(g('Budget')||[]).forEach(r=>{const c=String(r.Category);if(+r['Spend limit'])o.budget[c]=+r['Spend limit'];if(+r['Income plan'])o.ibudget[c]=+r['Income plan']});
+    if(!valid(o)){toast('Could not read this file');return}
+    if(!confirm('Import this file and REPLACE all current data?\n\n'+o.accounts.length+' accounts · '+o.txs.length+' transactions · '+o.assets.length+' assets · '+o.debts.length+' liabilities\n\nTip: export a backup first if you are unsure.'))return;
+    S=o;save();go(tab);toast('Imported everything from Excel')}catch(e){console.error(e);toast('Import failed: '+(e.message||'unreadable file'))}}
+
 /* ---------- P2P lending: instalment schedule + receipts ---------- */
 let P2O={};const P2M={emi:'EMI (principal + interest monthly)',int:'Monthly interest, principal at end',bullet:'Bullet (principal + interest at end)'};
+const p2pDur=(from,to)=>{if(!from||!to)return'-';const a=new Date(from+'T00:00:00'),b=new Date(to+'T00:00:00');if(b<a)return'-';
+  let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth(),x=new Date(a.getFullYear(),a.getMonth()+m,a.getDate());
+  if(x>b){m--;x=new Date(a.getFullYear(),a.getMonth()+m,a.getDate())}const d=Math.round((b-x)/864e5);
+  return(m?m+' mo':'')+(m&&d?' ':'')+(d||!m?d+' d':'')};
 function p2pAdd(d,m){const[y,mo,da]=d.split('-').map(Number),t=new Date(Date.UTC(y,mo-1+m,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();
   return t.getUTCFullYear()+'-'+String(t.getUTCMonth()+1).padStart(2,'0')+'-'+String(Math.min(da,last)).padStart(2,'0')}
 function p2pSched(a){const p=a.p2p,P=p.P,n=p.n,r=p.rate/1200,R=x=>+x.toFixed(2),out=[];let bal=P;
@@ -959,14 +1045,14 @@ function p2pSched(a){const p=a.p2p,P=p.P,n=p.n,r=p.rate/1200,R=x=>+x.toFixed(2),
   return out}
 function p2pStat(a){const p=a.p2p,sc=p2pSched(a),ri=sum(p.rec,'int'),rp=sum(p.rec,'prin');return{sc,ri,rp,nx:sc.find(x=>!x.rec&&!x.acc),out:+(p.P-rp).toFixed(2)}}
 const p2pTag=a=>{const s=p2pStat(a);return`<div class="mut"><span class="badge transfer">P2P</span> ${a.p2p.rate}%${a.p2p.rtype==='flat'?' flat':''} &middot; ${a.p2p.mode==='emi'?'EMI':a.p2p.mode==='bullet'?'bullet':'interest'} &middot; ${s.sc.filter(x=>x.rec).length}/${a.p2p.n} received${s.nx?' &middot; next '+s.nx.date:''}</div>`};
-function p2pPost(a,s,I,Pr){const p=a.p2p,ac=acct(p.acct)||S.accounts[0];if(!ac)return false;
+function p2pPost(a,s,I,Pr){const p=a.p2p,ac=acct(p.acct)||S.accounts[0];if(!ac)return false;const dt=s.date>today()?today():s.date;
   const note=a.name+' · instalment '+s.k+'/'+p.n;
-  if(I>0){const t={id:nid(),date:s.date,type:'income',amount:I,acct:ac.id,cat:'P2P Interest',note,p2p:a.id,k:s.k};apply(t);S.txs.push(t)}
-  if(Pr>0){const t={id:nid(),date:s.date,type:'prin',amount:Pr,acct:ac.id,cat:'P2P Principal',note,p2p:a.id,k:s.k};apply(t);S.txs.push(t)}
-  p.rec.push({k:s.k,date:s.date,int:I,prin:Pr,acct:ac.id});a.inv=a.val=+(p.P-sum(p.rec,'prin')).toFixed(2);
+  if(I>0){const t={id:nid(),date:dt,type:'income',amount:I,acct:ac.id,cat:'P2P Interest',note,p2p:a.id,k:s.k};apply(t);S.txs.push(t)}
+  if(Pr>0){const t={id:nid(),date:dt,type:'prin',amount:Pr,acct:ac.id,cat:'P2P Principal',note,p2p:a.id,k:s.k};apply(t);S.txs.push(t)}
+  p.rec.push({k:s.k,date:dt,due:s.date,int:I,prin:Pr,acct:ac.id});a.inv=a.val=+(p.P-sum(p.rec,'prin')).toFixed(2);
   if(!S.cats.includes('P2P Interest'))S.cats.push('P2P Interest');return true}
 function p2pReceive(id,k){const a=S.assets.find(x=>x.id==id);if(!a)return;const s=p2pSched(a).find(x=>x.k===k);if(!s||s.rec)return;
-  if(s.date>today()){toast('This instalment is not due yet');return}
+  if(s.acc){toast('This instalment is paid at the end of the term');return}
   if(!S.accounts.length){toast('Add a bank or cash account first');go('cash');return}
   const ia=prompt('Interest received for instalment '+k+' ('+a.name+')',s.int);if(ia===null)return;
   const pa=prompt('Principal received',s.prin);if(pa===null)return;const I=+ia,Pr=+pa;
@@ -981,14 +1067,14 @@ function p2pUndo(id,k){const t=S.txs.find(x=>x.p2p==id&&x.k==k);if(t)del('txs',t
 function p2pAcct(id,v){const a=S.assets.find(x=>x.id==id);if(a){a.p2p.acct=+v;save()}}
 function p2pPanel(){const L=S.assets.filter(a=>a.kind==='p2p');if(!L.length)return'';
   return`<div class="sec"><h4>P2P loans</h4>`+L.map(a=>{const p=a.p2p,s=p2pStat(a),due=s.sc.filter(x=>!x.rec&&!x.acc&&x.date<=today()),o=P2O[a.id]===undefined?due.length>0:P2O[a.id];
-  return`<details style="margin-bottom:10px" ${o?'open':''} ontoggle="P2O[${a.id}]=this.open"><summary><b>${esc(a.name)}</b> <span class="mut">Lent ${fmt(p.P)} @ ${p.rate}%${p.rtype==='flat'?' flat':''} p.a. &middot; ${p.n} months from ${p.start} &middot; ${P2M[p.mode]}</span></summary>
+  return`<details style="margin-bottom:10px" ${o?'open':''} ontoggle="P2O[${a.id}]=this.open"><summary><b>${esc(a.name)}</b> <button class="x" style="color:var(--pri)" onclick="event.preventDefault();event.stopPropagation();assetEdit(${a.id})" title="Edit this loan" aria-label="Edit">&#9998;</button> <span class="mut">Lent ${fmt(p.P)} @ ${p.rate}%${p.rtype==='flat'?' flat':''} p.a. &middot; ${p.n} months from ${p.start} &middot; ${P2M[p.mode]}</span></summary>
   <div class="row" style="margin-bottom:8px"><div><div class="mut">Principal outstanding</div><div class="kpi">${fmt(s.out)}</div></div><div><div class="mut">Principal received</div><div class="kpi">${fmt(s.rp)}</div></div>
   <div><div class="mut">Interest received (income)</div><div class="kpi g">${fmt(s.ri)}</div></div><div><div class="mut">Next instalment</div><div class="kpi">${s.nx?fmt(s.nx.emi):'-'}</div><div class="mut">${s.nx?s.nx.date:'Completed'}</div></div></div>
   <div class="bar2"><label style="flex-direction:row;align-items:center;gap:6px">Receive into<select onchange="p2pAcct(${a.id},this.value)">${S.accounts.map(x=>`<option value="${x.id}" ${x.id==p.acct?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   ${due.length?`<button class="btn" onclick="p2pReceiveDue(${a.id})">Receive ${due.length} due instalment${due.length===1?'':'s'}</button>`:''}</div>
-  <table><tr><th>#</th><th>Due date</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Instalment</th><th>Status</th></tr>
-  ${s.sc.map(x=>{const r=x.rec;return`<tr><td>${x.k}</td><td>${x.date}</td><td class="num">${fmt(r?r.int:x.int)}</td><td class="num">${fmt(r?r.prin:x.prin)}</td><td class="num">${fmt(r?r.int+r.prin:x.emi)}</td>
-  <td>${r?`<span class="badge income">Received</span> <button class="x" style="color:var(--mut)" onclick="p2pUndo(${a.id},${x.k})" title="Undo this receipt">&#8630;</button>`:x.acc?'<span class="mut">Accruing, paid at end</span>':x.date<=today()?`<button class="btn ghost" onclick="p2pReceive(${a.id},${x.k})">Receive</button>`:'<span class="mut">Upcoming</span>'}</td></tr>`}).join('')}</table></details>`}).join('')+`</div>`}
+  <table><tr><th>#</th><th>Due date</th><th>Duration</th><th class="num">Interest</th><th class="num">Principal</th><th class="num">Instalment</th><th>Status</th></tr>
+  ${s.sc.map(x=>{const r=x.rec;const cl=!r&&!x.acc;return`<tr ${cl?`class="clk" onclick="p2pQuick(${a.id},${x.k})" title="Click to record as received"`:''}><td>${x.k}</td><td>${x.date}${r&&r.date!==x.date?`<div class="mut">received ${r.date}</div>`:''}</td><td>${p2pDur(p.start,r?r.date:x.date)}</td><td class="num">${fmt(r?r.int:x.int)}</td><td class="num">${fmt(r?r.prin:x.prin)}</td><td class="num">${fmt(r?r.int+r.prin:x.emi)}</td>
+  <td>${r?`<span class="badge income">Received</span> <button class="x" style="color:var(--mut)" onclick="p2pUndo(${a.id},${x.k})" title="Undo this receipt">&#8630;</button>`:x.acc?'<span class="mut">Accruing, paid at end</span>':`<button class="btn ghost" onclick="event.stopPropagation();p2pQuick(${a.id},${x.k})">Received</button> <button class="x" style="color:var(--pri)" onclick="event.stopPropagation();p2pReceive(${a.id},${x.k})" title="Enter custom amounts">&#9998;</button>`}</td></tr>`}).join('')}</table></details>`}).join('')+`</div>`}
 
 const V={
 totals(){const ex=grp('expense'),inc=grp('income'),tt=o=>Object.values(o).reduce((a,b)=>a+b,0),te=tt(ex),ti=tt(inc),
@@ -1032,8 +1118,8 @@ dash(){
    <div class="card"><div class="mut">Liabilities</div><div class="kpi r">${fmt(db)}</div></div>
   </div><br>
   <div class="grid">
-   <div class="card wide"><h3>Cash-flow · last 12 months</h3><canvas id="c1"></canvas></div>
-   <div class="card"><h3>Where the money goes</h3><canvas id="c2"></canvas></div>
+   <div class="card wide"><div class="mut">Duration for the income / expense charts</div>${durBar()}<h3>Cash-flow · last ${DURS[DUR].toLowerCase()}</h3><canvas id="c1"></canvas></div>
+   <div class="card"><h3>Where the money goes · ${DURS[DUR].toLowerCase()}</h3><canvas id="c2"></canvas></div>
    <div class="card"><h3>Budget vs spent · this month</h3><canvas id="c4"></canvas></div>
    <div class="card"><h3>Asset allocation</h3><canvas id="c3"></canvas></div>
    <div class="card"><h3>Net-worth waterfall</h3><canvas id="c5"></canvas></div>
@@ -1109,6 +1195,8 @@ admin(){const list=(k,l)=>`<div class="card"><h3>${l}</h3><div class="chips">${S
   ${bioOK()?`<button class="btn ghost" onclick="bioToggle()">${localStorage.getItem(bioKey(user.id))?'Disable fingerprint':'Enable fingerprint'}</button>`:''}</div>
   <details style="margin-top:12px"><summary>Change password</summary><form class="bar2" onsubmit="return chgPw(event)" style="margin-top:8px"><input id="npw" type="password" minlength="6" placeholder="New password" autocomplete="new-password" required><input id="npw2" type="password" minlength="6" placeholder="Confirm password" autocomplete="new-password" required><button class="btn">Update</button></form><div id="pwmsg" class="mut" style="margin-top:6px"></div></details></div>
   ${list('cats','Categories (income &amp; expenses)')}${list('classes','Asset classes')}
+  <div class="card"><h3>Backup · Excel</h3><p class="mut">Export everything (accounts, transactions, assets with P2P loans and SIP lots, liabilities, targets, budgets, categories, settings) to one Excel file. Importing a file like that restores everything and replaces the current data.</p>
+  <div class="bar2"><button class="btn" onclick="xlExport()">Export everything to Excel</button><label class="btn ghost" style="cursor:pointer;flex-direction:row;display:inline-flex">Import from Excel<input type="file" accept=".xlsx,.xls" class="hide" onchange="xlImport(this)"></label></div></div>
   <div class="card"><h3>Email reports</h3>
   <p class="mut">Paste your Google Apps Script web-app URL to send reports straight to any inbox. Keep the URL private. Without it, the report opens in your phone's share sheet or downloads so you can attach it.</p>
   <div class="bar2"><input id="murl" style="flex:1;min-width:220px" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.mailUrl||'')}"><button class="btn" onclick="S.mailUrl=$('murl').value.trim();save();toast('Saved')">Save</button></div>
@@ -1178,7 +1266,7 @@ const thtml=(d,lab)=>{const c=(l,a,fl)=>{const b=fl==='t'||fl==='s',st=fl==='h'?
   <table class="tacc"><tr>${d.h.map((x,j)=>`<th class="${j%2?'num':''}">${esc(x)}</th>`).join('')}</tr>${d.r.map(r=>`<tr class="${r[4]==='t'?'tot':''}">${c(r[0],r[1],r[4])}${c(r[2],r[3],r[5])}</tr>`).join('')}</table>${d.note?`<p class="mut">${esc(d.note)}</p>`:''}</div><br>`};
 function rok(){if(!R.docs.length){toast('Pick at least one document');return false}if(R.mode==='custom'&&R.f>R.t){toast('Start date is after end date');return false}return true}
 function prev(){if(!rok())return;const D=docs(),l=rng()[2];$('rprev').innerHTML=R.docs.map(k=>dhtml(D[k],l)).join('')}
-function mkpdf(){const{jsPDF}=window.jspdf,p=new jsPDF(),D=docs(),lab=rng()[2],pf=n=>typeof n==='number'?fmt(n).replace('₹','Rs. '):n;
+function mkpdf(){const{jsPDF}=window.jspdf,p=new jsPDF(),D=docs(),lab=rng()[2],pf=n=>typeof n==='number'?fmtRaw(n).replace('₹','Rs. '):n;
   R.docs.forEach((k,i)=>{const d=D[k],n=d.h.length;if(i)p.addPage();
     if(d.T){p.setFontSize(17);p.text(d.t,105,18,{align:'center'});p.setFontSize(9);p.text((d.sub||'Period: '+lab)+'  |  '+user.email,105,25,{align:'center'});
       p.autoTable({startY:31,head:[d.h],body:d.r.map(r=>[r[0],pf(r[1]),r[2],pf(r[3])]),theme:'grid',headStyles:{fillColor:[79,70,229],halign:'center'},styles:{fontSize:9,lineColor:[170,170,185],lineWidth:.2},
@@ -1210,18 +1298,25 @@ function drawCharts(){
   grad=(cx,col)=>{const g=cx.createLinearGradient(0,0,0,260);g.addColorStop(0,col+'ee');g.addColorStop(1,col+'33');return g},
   leg={position:'bottom',labels:{usePointStyle:true}};
   Chart.defaults.color=mut;Chart.defaults.font.family='Manrope,sans-serif';Chart.defaults.borderColor=line;Chart.defaults.animation.duration=900;
-  const M=[...Array(12)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-11+i);return ymd(d).slice(0,7)}),
-  by=(ty,m)=>S.txs.filter(t=>t.type===ty&&t.date.startsWith(m)).reduce((s,t)=>s+t.amount,0),
-  I=M.map(m=>by('income',m)),E=M.map(m=>by('expense',m)),N=I.map((v,i)=>v-E[i]);let cu=0;const C=N.map(v=>cu+=v);
+  const td=new Date(),dAgo=k=>ymd(new Date(td.getFullYear(),td.getMonth(),td.getDate()-k)),
+  sl=d=>{const x=new Date(d+'T00:00:00');return x.toLocaleString('en',{day:'2-digit',month:'short'})},
+  BK=(()=>{const b=[];
+    if(DUR==='1w'||DUR==='1m'){const n=DUR==='1w'?7:30;for(let i=n-1;i>=0;i--){const d=dAgo(i);b.push({l:sl(d),f:d,t:d})}}
+    else if(DUR==='3m'){for(let w=12;w>=0;w--){const f=dAgo(w*7+6),t=dAgo(w*7);b.push({l:sl(f),f,t})}}
+    else{const n=DUR==='6m'?6:12;for(let i=n-1;i>=0;i--){const a=new Date(td.getFullYear(),td.getMonth()-i,1),z=new Date(td.getFullYear(),td.getMonth()-i+1,0);b.push({l:a.toLocaleString('en',{month:'short',year:'2-digit'}),f:ymd(a),t:ymd(z)})}}
+    return b})(),M=BK.map(b=>b.l),RF=BK[0].f,RT=today(),
+  by=(ty,b)=>S.txs.filter(t=>t.type===ty&&t.date>=b.f&&t.date<=b.t).reduce((s,t)=>s+t.amount,0),
+  I=BK.map(b=>by('income',b)),E=BK.map(b=>by('expense',b)),N=I.map((v,i)=>v-E[i]);let cu=0;const C=N.map(v=>cu+=v),
+  tk={ticks:{display:!HIDE}};
   charts.push(new Chart($('c1'),{type:'bar',data:{labels:M,datasets:[
     {type:'bar',label:'Income',data:I,backgroundColor:c=>grad(c.chart.ctx,'#10b981'),borderRadius:8,order:3},
     {type:'bar',label:'Expenses',data:E,backgroundColor:c=>grad(c.chart.ctx,'#f43f5e'),borderRadius:8,order:3},
     {type:'line',label:'Net saved',data:N,borderColor:'#f59e0b',backgroundColor:'#f59e0b',tension:.4,pointRadius:3,order:1},
     {type:'line',label:'Cumulative (right axis)',data:C,borderColor:'#6366f1',borderDash:[6,4],tension:.4,pointRadius:0,fill:{target:'origin',above:'#6366f122',below:'#f43f5e22'},order:2,yAxisID:'y2'}]},
-    options:{interaction:{mode:'index',intersect:false},scales:{y2:{position:'right',grid:{display:false}}},plugins:{legend:leg,tooltip:{callbacks:{label:x=>x.dataset.label+': '+fmt(x.parsed.y)}}}}}));
-  const mo=today().slice(0,7),spent=(c,m)=>S.txs.filter(t=>t.type==='expense'&&t.cat===c&&(!m||t.date.startsWith(m))).reduce((s,t)=>s+t.amount,0),cl=catList(),ec=cl.filter(c=>spent(c)),ex=ec.map(c=>spent(c)),te=ex.reduce((a,b)=>a+b,0);
+    options:{interaction:{mode:'index',intersect:false},scales:{y:tk,y2:{position:'right',grid:{display:false},ticks:{display:!HIDE}}},plugins:{legend:leg,tooltip:{callbacks:{label:x=>x.dataset.label+': '+fmt(x.parsed.y)}}}}}));
+  const mo=today().slice(0,7),spent=(c,m)=>S.txs.filter(t=>t.type==='expense'&&t.cat===c&&(!m||t.date.startsWith(m))).reduce((s,t)=>s+t.amount,0),spentR=c=>S.txs.filter(t=>t.type==='expense'&&t.cat===c&&t.date>=RF&&t.date<=RT).reduce((s,t)=>s+t.amount,0),cl=catList(),ec=cl.filter(c=>spentR(c)),ex=ec.map(c=>spentR(c)),te=ex.reduce((a,b)=>a+b,0);
   charts.push(new Chart($('c2'),{type:'doughnut',data:{labels:ec,datasets:[{data:ex,backgroundColor:pal,borderWidth:0,hoverOffset:14,borderRadius:6,spacing:3}]},
-    options:{cutout:'70%',plugins:{legend:leg}},plugins:[{id:'ctr',afterDraw(ch){const{ctx,chartArea:a}=ch,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2;ctx.save();ctx.textAlign='center';ctx.fillStyle=mut;ctx.font='12px Manrope';ctx.fillText('All-time spend',x,y-8);ctx.fillStyle=ink;ctx.font='800 20px Manrope';ctx.fillText(fmt(te),x,y+16);ctx.restore()}}]}));
+    options:{cutout:'70%',plugins:{legend:leg}},plugins:[{id:'ctr',afterDraw(ch){const{ctx,chartArea:a}=ch,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2;ctx.save();ctx.textAlign='center';ctx.fillStyle=mut;ctx.font='12px Manrope';ctx.fillText('Spent · '+DURS[DUR],x,y-8);ctx.fillStyle=ink;ctx.font='800 20px Manrope';ctx.fillText(fmt(te),x,y+16);ctx.restore()}}]}));
   const rc=cl.filter(c=>+S.budget[c]||spent(c,mo));
   charts.push(new Chart($('c4'),{type:'radar',data:{labels:rc,datasets:[{label:'Budget',data:rc.map(c=>+S.budget[c]||0),borderColor:'#6366f1',backgroundColor:'#6366f133',pointRadius:3},{label:'Spent',data:rc.map(c=>spent(c,mo)),borderColor:'#f43f5e',backgroundColor:'#f43f5e44',pointRadius:3}]},
     options:{scales:{r:{ticks:{display:false},grid:{color:line},angleLines:{color:line}}},plugins:{legend:leg}}}));
@@ -1229,7 +1324,7 @@ function drawCharts(){
   charts.push(new Chart($('c3'),{type:'polarArea',data:{labels:S.classes,datasets:[{data:al,backgroundColor:pal.map(p=>p+'bb'),borderWidth:0}]},options:{scales:{r:{ticks:{display:false},grid:{color:line}}},plugins:{legend:leg}}}));
   const cash=sum(S.accounts.filter(a=>a.type==='cash'),'bal'),bank=sum(S.accounts.filter(a=>a.type==='bank'),'bal'),as=sum(S.assets,'val'),db=sum(S.debts,'out'),gross=cash+bank+as;
   charts.push(new Chart($('c5'),{type:'bar',data:{labels:['Cash','Bank','Investments','Liabilities','Net worth'],datasets:[{data:[[0,cash],[cash,cash+bank],[cash+bank,gross],[gross-db,gross],[0,gross-db]],backgroundColor:['#10b981','#06b6d4','#6366f1','#f43f5e','#f59e0b'],borderRadius:10,borderSkipped:false}]},
-    options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>fmt(x.raw[1]-x.raw[0])}}}}}));
+    options:{scales:{y:tk},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>fmt(x.raw[1]-x.raw[0])}}}}}));
   const dm={};S.txs.filter(t=>t.type==='expense').forEach(t=>dm[t.date]=(dm[t.date]||0)+t.amount);
   const mx=Math.max(1,...Object.values(dm)),n=new Date(),s0=new Date(n.getFullYear(),n.getMonth(),n.getDate()-19*7-(n.getDay()+6)%7);let h='';
   for(let i=0;i<140;i++){const d=new Date(s0.getFullYear(),s0.getMonth(),s0.getDate()+i),k=ymd(d),v=dm[k]||0;
