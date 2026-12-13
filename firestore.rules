@@ -2,26 +2,94 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function isOwner(uid) { return request.auth != null && request.auth.uid == uid; }
-    function isAdmin() {
-      return request.auth != null &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    function signedIn() { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+
+    // Each exists() is billed as one read, so it is always evaluated LAST:
+    // normal users match isOwner(...) first and never pay for it.
+    function isAdminUser() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    // admins/{uid}: created only by you in the Firebase console
+    // ---------- admins: set by hand in the Firebase console ----------
     match /admins/{uid} {
-      allow get: if isOwner(uid);
-      allow list, write: if false;
+      allow get: if isOwner(uid);          // the app reads its own record to show the admin area
+      allow list, create, update, delete: if false;
     }
 
-    // users/{uid}: name, email, joined, last active
+    // ---------- users: readable profile + usage counters ----------
+    function validProfile(d) {
+      return d.keys().hasOnly(['name', 'email', 'createdAt', 'lastSeen', 'opens', 'days', 'isAdmin', 'otpOn'])
+        && (!('name' in d)      || (d.name is string && d.name.size() <= 80))
+        && (!('email' in d)     || (d.email is string && d.email.size() <= 200))
+        && (!('createdAt' in d) || d.createdAt is number)
+        && (!('lastSeen' in d)  || d.lastSeen is number)
+        && (!('opens' in d)     || d.opens is number)
+        && (!('days' in d)      || d.days is map)
+        && (!('otpOn' in d)     || d.otpOn is bool)
+        && (!('isAdmin' in d)   || d.isAdmin is bool);
+    }
+    // nobody can mark themselves admin in their profile; an existing flag may stay as it is
+    function noSelfPromotion() {
+      return request.resource.data.get('isAdmin', false) == false
+        || (resource != null && resource.data.get('isAdmin', false) == true)
+        || isAdminUser();
+    }
     match /users/{uid} {
-      allow read, write: if isOwner(uid) || isAdmin();
+      allow get: if isOwner(uid) || isAdminUser();
+      allow list: if isAdminUser();
+      allow create, update: if (isOwner(uid) || isAdminUser())
+                            && validProfile(request.resource.data)
+                            && noSelfPromotion();
+      allow delete: if isAdminUser();
     }
 
-    // vaults/{uid}: each person's encrypted money data
-    match /vaults/{uid} {
-      allow read, write: if isOwner(uid) || isAdmin();
+    // ---------- vaults: each user's encrypted data ----------
+    function validVault(d) {
+      return d.keys().hasOnly(['v', 'kid', 'salt', 'iter', 'skw', 'kem', 'iv', 'ct', 't'])
+        && d.v is string && d.kid is string && d.salt is string
+        && d.iter is number && d.iter >= 100000
+        && d.skw is map && d.kem is string && d.iv is string && d.ct is string
+        && d.t is number;
     }
+    match /vaults/{uid} {
+      allow get: if isOwner(uid) || isAdminUser();    // admin sees ciphertext only (backup)
+      allow list: if isAdminUser();
+      allow create, update: if (isOwner(uid) || isAdminUser()) && validVault(request.resource.data);
+      allow delete: if false;
+    }
+
+    // ---------- notifications ----------
+    function validNotif(d) {
+      return d.keys().hasOnly(['title', 'body', 'to', 'createdAt', 'by'])
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.body is string && d.body.size() <= 2000
+        && d.to is list && d.to.size() > 0 && d.to.size() <= 1000
+        && d.createdAt is number
+        && d.by is string && d.by.size() <= 200;
+    }
+    match /notifications/{id} {
+      allow get: if signedIn() && ('all' in resource.data.to || request.auth.uid in resource.data.to || isAdminUser());
+      // users query with where('to', 'array-contains-any', ['all', uid]); admins list without a filter
+      allow list: if signedIn() && ('all' in resource.data.to || request.auth.uid in resource.data.to || isAdminUser());
+      allow create, update: if isAdminUser() && validNotif(request.resource.data);
+      allow delete: if isAdminUser();
+    }
+
+    // ---------- config: app name and logo ----------
+    function validBrand(d) {
+      return d.keys().hasOnly(['name', 'logo', 'icon', 'updatedAt'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 40
+        && d.logo is string && d.logo.size() <= 450000
+        && d.icon is string && d.icon.size() <= 450000
+        && d.updatedAt is number;
+    }
+    match /config/{doc} {
+      allow get: if signedIn();
+      allow list, delete: if false;
+      allow create, update: if doc == 'app' && isAdminUser() && validBrand(request.resource.data);
+    }
+
+    // everything else is closed
   }
 }
