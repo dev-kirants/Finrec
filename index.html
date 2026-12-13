@@ -2,6 +2,8 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://api.mfapi.in https://query1.finance.yahoo.com https://query2.finance.yahoo.com https://api.allorigins.win https://api.codetabs.com https://corsproxy.io https://script.google.com https://script.googleusercontent.com; frame-src https://*.firebaseapp.com https://*.web.app; worker-src 'self'; manifest-src 'self'; media-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FinRec</title>
 <link rel="manifest" href="manifest.json">
@@ -152,6 +154,15 @@ canvas{max-height:260px}
 .wordmark{display:block;height:30px;width:auto}
 .lgc .wordmark{height:auto;width:190px;max-width:80%;margin:0 auto 6px}
 [data-theme=dark] .wordmark{background:#fff;border-radius:8px;padding:4px 8px}
+.bell{position:relative}.bell b{position:absolute;top:-5px;right:-5px;background:var(--r);color:#fff;border-radius:99px;font-size:10px;padding:1px 5px;line-height:1.3;font-weight:800}
+input[type=checkbox],input[type=radio]{padding:0;width:auto;min-width:0}
+.lgc .wordmark{max-height:90px;object-fit:contain}
+.adm .fab,.adm #hidebtn,.adm #bellbtn{display:none!important}
+.adm header .icon{width:auto;padding:0 14px;font-weight:700;font-size:14px}
+.adm nav button i:empty{display:none}
+.alogo{padding:4px 14px 14px}.alogo .wordmark{height:34px}
+@media(max-width:760px){.alogo{display:none}}
+.srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.srow:last-child{border:0}.srow b{display:block}.srow .mut{display:block;max-width:460px}
 </style>
 </head>
 <body>
@@ -164,8 +175,8 @@ canvas{max-height:260px}
     <form onsubmit="return createAccount(event)">
       <label>Your name<input name="name" required autocomplete="name"></label>
       <label>Email<input name="email" type="email" required autocomplete="email"></label>
-      <label>Password (8+ characters)<input name="pw" type="password" minlength="8" required autocomplete="new-password"></label>
-      <label>Confirm password<input name="pw2" type="password" minlength="8" required autocomplete="new-password"></label>
+      <label>Password (10+ characters)<input name="pw" type="password" minlength="10" required autocomplete="new-password"></label>
+      <label>Confirm password<input name="pw2" type="password" minlength="10" required autocomplete="new-password"></label>
       <button class="btn">Create account</button>
     </form>
     <button type="button" class="link" onclick="showSignin()">I already have an account</button>
@@ -183,7 +194,7 @@ canvas{max-height:260px}
   </section>
 
   <section id="s-setpin" class="hide">
-    <h1>Set a 6-digit PIN</h1><p class="mut">You will use this to open FinRec.</p>
+    <h1>Set a 6-digit PIN</h1><p class="mut">You will use this to open <span class="appn">FinRec</span>.</p>
     <form onsubmit="return savePin(event)">
       <label id="pinname">Your name<input name="uname" autocomplete="name"></label>
       <label>PIN<input name="p1" class="pincode" inputmode="numeric" pattern="[0-9]*" maxlength="6" type="password" autocomplete="off" required></label>
@@ -193,7 +204,7 @@ canvas{max-height:260px}
   </section>
 
   <section id="s-setbio" class="hide">
-    <h1>Use your fingerprint?</h1><p class="mut">Open FinRec with one touch (or face unlock).</p>
+    <h1>Use your fingerprint?</h1><p class="mut">Open <span class="appn">FinRec</span> with one touch (or face unlock).</p>
     <button type="button" class="lgfp" onclick="turnOnBio()" aria-label="Turn on fingerprint">👆</button>
     <button type="button" class="btn" onclick="turnOnBio(this)">Turn on fingerprint</button>
     <button type="button" class="link" onclick="openApp()">Not now</button>
@@ -220,8 +231,9 @@ canvas{max-height:260px}
     <h1><img class="wordmark" src="logo.png" alt="FinRec"></h1>
     <span id="sync" class="mut"></span>
     <button class="icon" id="hidebtn" onclick="toggleHide()" aria-label="Hide or show numbers">👁️</button>
-    <button class="icon" onclick="toggleTheme()" title="Light / dark" aria-label="Light or dark">🌓</button>
-    <button class="icon" onclick="lockApp()" title="Lock" aria-label="Lock">🔒</button>
+    <button class="icon" id="themebtn" onclick="toggleTheme()" title="Light / dark" aria-label="Light or dark">🌓</button>
+    <button class="icon bell" id="bellbtn" onclick="showNotifs()" title="Notifications" aria-label="Notifications">🔔<b id="bellc" class="hide"></b></button>
+    <button class="icon" id="lockbtn" onclick="lockApp()" title="Lock" aria-label="Lock">🔒</button>
   </header>
   <div class="shell">
     <nav id="nav"></nav>
@@ -260,7 +272,7 @@ var PQC=(()=>{var dt=Object.defineProperty;var ee=Object.getOwnPropertyDescripto
 /* Shared state, helpers, default data and navigation helpers */
 const $=id=>document.getElementById(id);
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S,user,tab=localStorage.getItem('wt_tab')||'dash',charts=[],timer,txMo='all',per='month',HIDE=localStorage.getItem('wt_hide')==='1',DUR=localStorage.getItem('wt_dur')||'1y';
 const V={};
 
@@ -463,7 +475,7 @@ function createAccount(e) {
   e.preventDefault(); if (!CONFIGURED) return false; const f = fd(e.target), name = f.name.trim(), email = f.email.trim();
   guard(e.submitter, async () => {
     if (!name) return say('Enter your name.');
-    if (f.pw.length < 8) return say('Use a password of at least 8 characters.');
+    if (f.pw.length < 10) return say('Use a password of at least 10 characters.');
     if (f.pw !== f.pw2) return say('Passwords do not match.');
     let cred;
     try { cred = await auth.createUserWithEmailAndPassword(email, f.pw) } catch (e) { return say(authMsg(e)) }
@@ -586,24 +598,29 @@ async function start(d, seed) {
 }
 function openApp() {
   const d = DEV(); if (d) { d.name = S.name; setDev(d) }
+  IS_ADMIN = localStorage.getItem('wt_isadmin_' + user.id) === '1';
   screen(null); go(tab); startPriceSync();
-  saveProfile(); checkAdmin();
+  saveProfile(); checkAdmin(); loadBrand(); startNotifs();
 }
 /* readable profile (name, email, dates) so the admin can tell users apart; money data stays in vaults */
+const PROFILE_GAP = 30 * 60e3;   // one profile write per 30 min per device instead of one per unlock
 function saveProfile() {
-  within(db.collection('users').doc(user.id).set({ name: S.name || '', email: user.email, lastSeen: Date.now() }, { merge: true })).catch(e => console.warn('profile', e.message));
+  const k = 'wt_prof_' + user.id;
+  if (!navigator.onLine || Date.now() - (+localStorage.getItem(k) || 0) < PROFILE_GAP) return;
+  localStorage.setItem(k, Date.now());
+  within(db.collection('users').doc(user.id).set({ name: S.name || '', email: user.email, lastSeen: Date.now(), opens: firebase.firestore.FieldValue.increment(1), days: { [today()]: firebase.firestore.FieldValue.increment(1) } }, { merge: true })).catch(e => { localStorage.removeItem(k); console.warn('profile', e.message) });
 }
 async function lockApp() { try { await flush() } finally { location.reload() } }
 async function removeDevice() {
   if (!confirm('Sign out and remove your PIN, fingerprint and local copy from this device?\nYour encrypted cloud data stays.')) return;
   await flush();
   if (dirty && !confirm('Your latest changes have NOT reached the cloud yet and will be lost. Continue?')) return;
-  if (user) localStorage.removeItem(vaultKey());
+  if (user) { localStorage.removeItem(vaultKey()); localStorage.removeItem(notifCK()) }
   localStorage.removeItem('finrec_device'); await idb('readwrite', s => s.delete('device')); if (auth) await auth.signOut(); location.reload();
 }
 async function changePassword(e) {
   e.preventDefault(); const old = $('opw').value, a = $('npw').value, m = $('pwmsg'); m.className = 'r';
-  if (a.length < 8) { m.textContent = 'Use at least 8 characters.'; return false }
+  if (a.length < 10) { m.textContent = 'Use at least 10 characters.'; return false }
   if (a !== $('npw2').value) { m.textContent = 'Passwords do not match.'; return false }
   try {
     const u = auth.currentUser;
@@ -759,10 +776,18 @@ function ledgerData(g,item){
 const kindOf=c=>/stock|equit|share/i.test(c||'')?'stock':/mutual|fund|\bmf\b/i.test(c||'')?'mf':/p2p|lend/i.test(c||'')?'p2p':'manual';
 const pxf=(n,d=2)=>S.cur+Number(n).toLocaleString(undefined,{maximumFractionDigits:d});
 const PROXY=[u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
-// all routes are tried at once, the first good answer wins
-const getJSON=url=>Promise.any(PROXY.map(async px=>{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);
-  try{const r=await fetch(px(url),{signal:ac.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(tm)}})).catch(()=>null);
-const dmy=d=>String(d).split('-').reverse().join('-');
+// routes are tried one after another (direct first); the next starts when one fails or after 2.5 s, so a ticker is not sent to every proxy at once
+const getJSON=url=>new Promise(done=>{
+  const acs=[];let fin=false,next=0,fails=0,tmr;
+  const finish=v=>{if(fin)return;fin=true;clearTimeout(tmr);acs.forEach(a=>a.abort());done(v)};
+  const run=async()=>{if(fin||next>=PROXY.length)return;
+    const px=PROXY[next++],ac=new AbortController(),tm=setTimeout(()=>ac.abort(),8000);acs.push(ac);
+    clearTimeout(tmr);if(next<PROXY.length)tmr=setTimeout(run,2500);
+    try{const r=await fetch(px(url),{signal:ac.signal});if(!r.ok)throw 0;finish(await r.json())}
+    catch(e){if(++fails>=PROXY.length)finish(null);else run()}
+    finally{clearTimeout(tm)}};
+  run()});
+const dmy=d=>{const s=String(d).split('-').reverse().join('-');return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:''};
 async function yq(sym,qs){for(const h of ['query1','query2']){const j=await getJSON('https://'+h+'.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)+'?'+qs),r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(r&&r.meta)return r}return null}
 async function stockQuote(sym){
   const r=await yq(sym,'interval=1d&range=5d'),m=r&&r.meta;if(!m||!(m.regularMarketPrice>0))return null;
@@ -772,6 +797,7 @@ async function stockQuote(sym){
   if(!prev)prev=m.previousClose||0;
   return{px:m.regularMarketPrice,prev,date:m.regularMarketTime?ymd(new Date(m.regularMarketTime*1000)):'',at:(m.regularMarketTime||0)*1000}}
 async function mfNav(code){
+  code=String(code==null?'':code).replace(/\D/g,'').slice(0,12);if(!code)return null;
   const from=ymd(new Date(Date.now()-12*864e5));
   let j=await getJSON('https://api.mfapi.in/mf/'+code+'?startDate='+from+'&endDate='+today());
   if(!j||!j.data||!j.data.length)j=await getJSON('https://api.mfapi.in/mf/'+code+'/latest');
@@ -1190,7 +1216,7 @@ targets(){const m=today().slice(0,7),sp=(ty,c)=>S.txs.filter(t=>t.type===ty&&t.c
   <label>Reach by<input name="by" type="date"></label><button class="btn">Add target</button></form>
   <table><tr><th>Goal</th><th class="num">Now</th><th class="num">Target</th><th>Progress</th><th class="num">Needed / month</th><th></th></tr>
   ${S.targets.map(g=>{const cur=sum(S.assets.filter(a=>!g.cls||a.cls===g.cls),'val'),p=cur/g.amount*100,mo=g.by?Math.max(1,Math.ceil((new Date(g.by)-new Date())/2592e6)):0;
-  return`<tr><td>${esc(g.name)} <span class="mut">${g.cls?esc(g.cls):'all assets'}${g.by?' · by '+g.by:''}</span></td><td class="num">${fmt(cur)}</td><td class="num">${fmt(g.amount)}</td>
+  return`<tr><td>${esc(g.name)} <span class="mut">${g.cls?esc(g.cls):'all assets'}${g.by?' · by '+esc(g.by):''}</span></td><td class="num">${fmt(cur)}</td><td class="num">${fmt(g.amount)}</td>
   <td>${pbar(p,1)}<span class="mut">${p.toFixed(0)}%</span></td><td class="num">${g.by&&cur<g.amount?fmt((g.amount-cur)/mo):'-'}</td><td>${delBtn('targets',g.id)}</td></tr>`}).join('')}</table></div>`},
 dash(){
   const cash=sum(S.accounts.filter(a=>a.type==='cash'),'bal'),bank=sum(S.accounts.filter(a=>a.type==='bank'),'bal'),
@@ -1341,11 +1367,11 @@ function mkpdf(){const{jsPDF}=window.jspdf,p=new jsPDF(),D=docs(),lab=rng()[2],p
       didParseCell:h=>{if(h.section!=='body')return;const r=d.r[h.row.index],s=r[n];if(typeof r[h.column.index]==='number')h.cell.styles.halign='right';
         if(s==='t'||s==='s'||s==='sh')h.cell.styles.fontStyle='bold';if(s==='h'){h.cell.styles.fontStyle='bold';h.cell.styles.fillColor=[221,230,242]}if(s==='t')h.cell.styles.fillColor=[232,236,242]}});
     if(d.note){p.setFontSize(8);p.text(p.splitTextToSize(d.note.replace(/₹/g,'Rs. '),180),14,p.lastAutoTable.finalY+8)}});
-  const np=p.getNumberOfPages();for(let i=1;i<=np;i++){p.setPage(i);p.setFontSize(8);p.text('FinRec · Designed and developed by Dot & Dash Webcraft',105,291,{align:'center'})}return p}
+  const np=p.getNumberOfPages();for(let i=1;i<=np;i++){p.setPage(i);p.setFontSize(8);p.text(APP.name+' · Designed and developed by Dot & Dash Webcraft',105,291,{align:'center'})}return p}
 const fname=()=>'finrec-'+rng()[2].replace(/ to /,'_to_')+'.pdf';
 function dlpdf(){if(!rok())return;mkpdf().save(fname())}
 async function mailReport(){const to=$('rto').value.trim();if(!/^\S+@\S+\.\S+$/.test(to)){toast('Enter a valid email');return}if(!rok())return;
-  const p=mkpdf(),fn=fname(),subj='FinRec report · '+rng()[2];
+  const p=mkpdf(),fn=fname(),subj=APP.name+' report · '+rng()[2];
   if(S.mailUrl){toast('Sending…');
     try{const r=await fetch(S.mailUrl,{method:'POST',body:JSON.stringify({to,subject:subj,filename:fn,pdf:p.output('datauristring').split(',')[1]})});
       if((await r.text()).trim()==='ok')return toast('Report sent to '+to)}catch(e){}
@@ -1524,80 +1550,639 @@ function impPreview() {
 function impConfirm() { if (!IMP) return; const res = impApply(IMP.rows, IMP.acct); IMP = null; save(); smc(); go('tx'); toast('Imported ' + res.added.length + ' transactions') }
 </script>
 <script>
-/* ===== ADMIN (visible only if admins/<your uid> exists; firestore.rules enforces it) ===== */
-let IS_ADMIN = false, ADMIN_DATA = null;
-async function checkAdmin() {
-  const wanted = localStorage.getItem('wt_tab');
-  try { IS_ADMIN = (await within(db.collection('admins').doc(user.id).get({ source: 'server' }))).exists } catch (e) { IS_ADMIN = false }
-  if (IS_ADMIN) go(wanted === 'panel' ? 'panel' : tab);
+/* ===== ADMIN AREA, APP NAME & LOGO, NOTIFICATIONS, USAGE ===== */
+const APP = { name: 'FinRec', logo: '', icon: '' }, BRAND_KEY = 'wt_brand', DAYMS = 864e5;
+let IS_ADMIN = false, ADMIN_DATA = [], ADMIN_RAW = {}, ADMIN_AT = 0, ADMIN_SYNC = 0, ADMIN_STALE = false, BR_LOGO = null, BR_ICON = null, BRAND_FETCHED = false, NH = { t: 0, list: [] }, DB_PING = null;
+
+/* ---------- app name + logo (everyone reads it, only admin writes it) ---------- */
+function applyBrand(c) {
+  if (c && typeof c === 'object') {
+    if (c.name) APP.name = String(c.name).slice(0, 40);
+    APP.logo = typeof c.logo === 'string' && c.logo.startsWith('data:image/') ? c.logo : '';
+    APP.icon = typeof c.icon === 'string' && c.icon.startsWith('data:image/') ? c.icon : '';
+  }
+  document.title = APP.name;
+  document.querySelectorAll('img.wordmark').forEach(i => { i.alt = APP.name; i.src = APP.logo || 'logo.png' });
+  document.querySelectorAll('.appn').forEach(e => e.textContent = APP.name);
+  document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(l => { if (!l.dataset.orig) l.dataset.orig = l.getAttribute('href'); l.href = APP.icon || l.dataset.orig });
 }
-const day = ms => ms ? new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
-async function adminFetch() {
-  const all = async name => { const o = {}; (await within(db.collection(name).get({ source: 'server' }), 30000)).forEach(d => o[d.id] = d.data()); return o };
-  const [users, vaults] = await Promise.all([all('users'), all('vaults')]);
-  return [...new Set([...Object.keys(users), ...Object.keys(vaults)])].map(uid => ({ uid, profile: users[uid] || null, vault: vaults[uid] || null }));
+function loadBrand() {
+  let c = null; try { c = JSON.parse(localStorage.getItem(BRAND_KEY) || 'null'); applyBrand(c) } catch (e) {}
+  if (!db || BRAND_FETCHED || (c && c._t && Date.now() - c._t < 12 * 3600e3)) return;   // at most one read per 12 hours per device
+  BRAND_FETCHED = true;
+  within(db.collection('config').doc('app').get()).then(d => {
+    if (!d.exists) return;
+    try { localStorage.setItem(BRAND_KEY, JSON.stringify({ ...d.data(), _t: Date.now() })) } catch (e) {}
+    applyBrand(d.data());
+  }).catch(() => {});
 }
-V.panel = () => !IS_ADMIN ? '' : `<div class="grid">
-  <div class="card"><h3>Export all users</h3><p class="mut">Backup of every user's profile and encrypted records. Money data stays locked: only each user's password can open it.</p>
-    <div class="bar2"><button class="btn" onclick="adminExport()">Export backup</button><button class="btn ghost" onclick="adminList()">User list (Excel)</button></div></div>
-  <div class="card"><h3>Import backup</h3><p class="mut">Restores records from an exported backup file. A safety copy of the current data downloads first.</p>
-    <label class="btn ghost filebtn">Choose backup file<input type="file" accept=".json" class="hide" onchange="adminImport(this)"></label></div>
-  </div><br><div class="card"><h3>Users</h3><div id="ulist" class="mut">Loading…</div></div>`;
-async function adminLoad() {
-  if (!IS_ADMIN) return;
+function shrink(file, max, square) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const w = img.naturalWidth || max, h = img.naturalHeight || max, k = Math.min(1, max / Math.max(w, h)), c = document.createElement('canvas');
+      const dw = Math.max(1, Math.round(w * k)), dh = Math.max(1, Math.round(h * k));
+      c.width = square ? max : dw; c.height = square ? max : dh;
+      c.getContext('2d').drawImage(img, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh); URL.revokeObjectURL(url); ok(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad image')) };
+    img.src = url;
+  });
+}
+async function brandPick(inp, kind) {
+  const f = inp.files[0]; inp.value = ''; if (!f) return;
+  if (!/^image\//.test(f.type)) return toast('Choose an image file');
   try {
-    ADMIN_DATA = await adminFetch(); const e = $('ulist'); if (!e) return;
-    const L = [...ADMIN_DATA].sort((a, b) => ((b.profile || {}).lastSeen || 0) - ((a.profile || {}).lastSeen || 0));
-    e.className = 'scroll';
-    e.innerHTML = `<p><b>${L.length}</b> user${L.length === 1 ? '' : 's'}</p><table><tr><th>Name</th><th>Email</th><th>Joined</th><th>Last active</th><th>Data</th></tr>${L.map(u => { const p = u.profile || {};
-      return `<tr><td>${esc(p.name || '-')}</td><td>${esc(p.email || u.uid)}</td><td>${day(p.createdAt)}</td><td>${day(p.lastSeen)}</td><td>${u.vault ? '🔒 encrypted' : '-'}</td></tr>` }).join('')}</table>`;
-  } catch (e) { console.error(e); if ($('ulist')) $('ulist').textContent = 'Could not load users. Check the connection and that the new firestore.rules are published.' }
+    const d = await shrink(f, kind === 'icon' ? 192 : 320, kind === 'icon');
+    if (d.length > 400000) return toast('Image is too large. Try a simpler one.');
+    if (kind === 'icon') BR_ICON = d; else BR_LOGO = d;
+    $(kind === 'icon' ? 'bricon' : 'brprev').src = d;
+  } catch (e) { toast('Could not read that image') }
 }
-function download(name, obj) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
-  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+function brandDefault(kind) {
+  if (kind === 'icon') { BR_ICON = ''; $('bricon').src = 'icon-192.png' } else { BR_LOGO = ''; $('brprev').src = 'logo.png' }
 }
-const backupFile = users => ({ type: 'finrec-admin-backup', version: 1, exportedAt: new Date().toISOString(), users });
-async function adminExport() {
+async function brandSave() {
   if (!IS_ADMIN) return;
-  try { await flush(); const L = await adminFetch(); download('finrec-all-users-' + today() + '.json', backupFile(L)); toast('Exported ' + L.length + ' users') }
-  catch (e) { console.error(e); toast('Export failed') }
+  const name = $('brname').value.trim(); if (!name) return toast('Enter an app name');
+  const c = { name, logo: BR_LOGO === null ? APP.logo : BR_LOGO, icon: BR_ICON === null ? APP.icon : BR_ICON, updatedAt: Date.now() };
+  try {
+    await within(db.collection('config').doc('app').set(c), 15000);
+    try { localStorage.setItem(BRAND_KEY, JSON.stringify({ ...c, _t: Date.now() })) } catch (e) {}
+    applyBrand(c); BR_LOGO = BR_ICON = null; toast('Saved. All users will see it.');
+  } catch (e) { console.error(e); toast('Could not save. Publish the latest firestore.rules.') }
+}
+
+/* ---------- notifications: user side ---------- */
+let NOTIFS = [], notifTick = 0, notifFirst = true;
+const seenKey = () => 'wt_nseen_' + (user ? user.id : '');
+const seenAt = () => +localStorage.getItem(seenKey()) || 0;
+const dtm = ms => ms ? new Date(ms).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+const day = ms => ms ? new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+const kb = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB';
+function bellUpdate() {
+  const n = NOTIFS.filter(x => (x.createdAt || 0) > seenAt()).length, b = $('bellc'); if (!b) return;
+  b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hide', !n);
+}
+function popNotif(n) {
+  toast(n.title || 'New notification');
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const o = { body: n.body || '', icon: APP.icon || 'icon-192.png' };
+      navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(r => r ? r.showNotification(n.title || APP.name, o) : new Notification(n.title || APP.name, o)).catch(() => {});
+    }
+  } catch (e) {}
+}
+/* Notifications are fetched once and cached on the device instead of streamed. A live listener re-reads up to 10
+   documents on every app open. Now: a fresh read at most every NOTIF_TTL, and the bell refreshes a copy older than NOTIF_SOON. */
+const NOTIF_TTL = 3 * 3600e3, NOTIF_SOON = 15 * 60e3, notifCK = () => 'wt_ncache_' + (user ? user.id : '');
+let notifBusy = null;
+function notifCache() { try { return JSON.parse(localStorage.getItem(notifCK()) || 'null') } catch (e) { return null } }
+function notifRefresh() {
+  if (!db || !user || !navigator.onLine) return Promise.resolve();
+  if (notifBusy) return notifBusy;
+  notifBusy = (async () => {
+    try {
+      const snap = await within(db.collection('notifications').where('to', 'array-contains-any', ['all', user.id]).limit(10).get(), 10000);
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const old = new Set(NOTIFS.map(n => n.id)), s = seenAt(), first = notifFirst;
+      NOTIFS = list; notifFirst = false;
+      try { localStorage.setItem(notifCK(), JSON.stringify({ t: Date.now(), list })) } catch (e) {}
+      if (!first) list.filter(n => !old.has(n.id) && (n.createdAt || 0) > s).forEach(popNotif);
+      bellUpdate();
+    } catch (e) { console.warn('notifications', e.message) }
+    finally { notifBusy = null }
+  })();
+  return notifBusy;
+}
+function startNotifs() {
+  if (!db || !user) return;
+  const c = notifCache();
+  if (c && Array.isArray(c.list)) { NOTIFS = c.list; bellUpdate() }
+  notifFirst = !c;   // with a cached copy we can tell what is new; without one the first fetch must not pop old messages
+  if (!c || Date.now() - (c.t || 0) > NOTIF_TTL) notifRefresh();
+  if (!notifTick) notifTick = setInterval(() => { const k = notifCache(); if (!document.hidden && (!k || Date.now() - (k.t || 0) > NOTIF_TTL)) notifRefresh() }, 15 * 60e3);
+}
+function showNotifs(skip, prev) {
+  const was = typeof prev === 'number' ? prev : seenAt(), c0 = notifCache();
+  if (skip !== true && navigator.onLine && (!c0 || Date.now() - (c0.t || 0) > NOTIF_SOON)) notifRefresh().then(() => {
+    const h = $('sbody').querySelector('h3');
+    if (!$('sm').classList.contains('hide') && h && h.textContent === 'Notifications') showNotifs(true, was);
+  });
+  const top = NOTIFS.reduce((a, n) => Math.max(a, n.createdAt || 0), 0);
+  if (top) localStorage.setItem(seenKey(), top);
+  const sb = $('sbody'); sb.style.maxWidth = '460px'; sb.style.maxHeight = '85vh'; sb.style.overflowY = 'auto';
+  sb.innerHTML = '<h3 style="margin:0">Notifications</h3>' + (NOTIFS.length ? NOTIFS.map(n => `<div class="hbox"><b>${(n.createdAt || 0) > was ? 'New: ' : ''}${esc(n.title || '')}</b><div>${esc(n.body || '')}</div><div class="mut">${dtm(n.createdAt)}</div></div>`).join('') : '<p class="mut">No notifications yet.</p>')
+    + (('Notification' in window) && Notification.permission === 'default' ? '<button class="btn ghost" onclick="notifAllow()">Allow alerts on this device</button>' : '')
+    + '<button class="btn" onclick="smc()">Close</button>';
+  $('sm').classList.remove('hide'); bellUpdate();
+}
+function notifAllow() { Notification.requestPermission().then(showNotifs).catch(() => {}) }
+
+/* ---------- admin: lock after 10 minutes without activity ---------- */
+let IDLE_T = 0;
+function idleArm() { clearTimeout(IDLE_T); if (IS_ADMIN) IDLE_T = setTimeout(() => { if (IS_ADMIN) lockApp() }, 10 * 60e3) }
+['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => { if (IS_ADMIN) idleArm() }, { passive: true }));
+
+/* ---------- admin: access + data ---------- */
+async function checkAdmin() {
+  const was = IS_ADMIN, ck = 'wt_adminchk_' + user.id;
+  if (Date.now() - (+localStorage.getItem(ck) || 0) < 6 * 3600e3) return;   // checked recently: no read needed
+  try {
+    IS_ADMIN = (await within(db.collection('admins').doc(user.id).get({ source: 'server' }))).exists;
+    localStorage.setItem(ck, Date.now());
+    if (IS_ADMIN) {
+      localStorage.setItem('wt_isadmin_' + user.id, '1'); const me = db.collection('users').doc(user.id);
+      within(me.set({ isAdmin: true }, { merge: true })).catch(() => {});
+      try { const d = await within(me.get({ source: 'server' })); if (d.exists && d.data().otpOn) localStorage.setItem('wt_otp_' + user.id, '1'); else localStorage.removeItem('wt_otp_' + user.id) } catch (e) {}
+    } else localStorage.removeItem('wt_isadmin_' + user.id);
+  } catch (e) { /* offline: keep what we had; the rules still protect the data */ }
+  if (IS_ADMIN !== was) go(IS_ADMIN ? 'panel' : 'dash'); else if (IS_ADMIN && otpGuard() === true && !$('otpgate')) go(tab);
+}
+/* only the readable profile + usage counters are read. Accounts, transactions and vaults are never touched. */
+function metrics(u) {
+  const now = Date.now(), days = u.days || {}, keys = Object.keys(days);
+  const from = n => ymd(new Date(now - (n - 1) * DAYMS));
+  const opens = n => { const f = from(n); return keys.filter(k => k >= f).reduce((a, k) => a + (+days[k] || 0), 0) };
+  const ad = keys.filter(k => k >= from(30)).length;
+  const idle = u.lastSeen ? (now - u.lastSeen) / DAYMS : Infinity;
+  const status = idle === Infinity ? 'Never opened' : idle <= 7 ? 'Active' : idle <= 30 ? 'Idle' : 'Inactive';
+  const freq = ad >= 15 ? 'Heavy' : ad >= 5 ? 'Regular' : ad >= 1 ? 'Light' : 'No recent use';
+  return { o7: opens(7), o30: opens(30), ad, status, freq, total: u.opens || keys.reduce((a, k) => a + (+days[k] || 0), 0) };
+}
+function adminRebuild() {
+  ADMIN_DATA = Object.entries(ADMIN_RAW).map(([uid, d]) => ({ ...d, uid })).filter(u => u.uid !== user.id && !u.isAdmin).map(u => ({ ...u, m: metrics(u) })).sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+}
+/* first time: read all users. After that: read only users whose lastSeen changed since the last sync. */
+async function adminEnsure(mode) {
+  const stale = ADMIN_STALE || Date.now() - ADMIN_AT > 300000;
+  if (mode !== 'full' && ADMIN_AT && !stale) return;
+  const full = mode === 'full' || !ADMIN_AT, col = db.collection('users');
+  const snap = await within((full ? col : col.where('lastSeen', '>', ADMIN_SYNC)).get({ source: 'server' }), 30000);
+  if (full) { ADMIN_RAW = {}; ADMIN_SYNC = 0 }
+  snap.forEach(d => { const x = d.data(); ADMIN_RAW[d.id] = x; ADMIN_SYNC = Math.max(ADMIN_SYNC, +x.lastSeen || 0) });
+  ADMIN_STALE = false; ADMIN_AT = Date.now(); adminRebuild();
+}
+async function adminFull() { try { await adminEnsure('full'); toast('Reloaded all users'); go(tab) } catch (e) { toast('Could not reload') } }
+const aerr = (id, e) => { console.error(e); const x = $(id); if (x) x.textContent = 'Could not load. Check the connection and that the latest firestore.rules are published.' };
+function adminRefresh() { ADMIN_STALE = true; NH.t = 0; go(tab) }
+function adminAfter(t) { ({ panel: adminOverview, ausers: adminUsersTab, anotif: adminNotifTab, adb: adminDbTab })[t]?.() }
+const ST_COL = { 'Active': '#15803d', 'Idle': '#b45309', 'Inactive': '#c02626', 'Never opened': '#6b7280' };
+const FQ_COL = { 'Heavy': '#15803d', 'Regular': '#2563eb', 'Light': '#b45309', 'No recent use': '#6b7280' };
+
+/* ---------- tab: Overview ---------- */
+V.panel = () => `<div class="bar2"><button class="btn ghost" onclick="adminRefresh()">Refresh data</button><span class="mut" id="astamp"></span></div>
+<div id="akpi" class="grid" style="margin-bottom:14px"><div class="mut">Loading...</div></div>
+<div class="grid">
+  <div class="card wide"><h3>App opens per day (last 30 days)</h3><canvas id="c1"></canvas></div>
+  <div class="card"><h3>User status</h3><canvas id="c2"></canvas></div>
+  <div class="card"><h3>Usage frequency</h3><canvas id="c3"></canvas></div>
+  <div class="card"><h3>New users per month</h3><canvas id="c4"></canvas></div>
+  <div class="card"><h3>Most active (opens, last 30 days)</h3><canvas id="c5"></canvas></div>
+</div>`;
+async function adminOverview() {
+  try { await adminEnsure() } catch (e) { return aerr('akpi', e) }
+  if (!$('akpi')) return;
+  adminKpis(); adminCharts(); $('astamp').textContent = 'Updated ' + dtm(ADMIN_AT);
+}
+function adminKpis() {
+  const L = ADMIN_DATA, t = today(), mo = t.slice(0, 7);
+  const k = [['Total users', L.length], ['Active (7 days)', L.filter(u => u.m.status === 'Active').length],
+    ['New this month', L.filter(u => u.createdAt && ymd(new Date(u.createdAt)).slice(0, 7) === mo).length],
+    ['Opens today', L.reduce((a, u) => a + (+(u.days || {})[t] || 0), 0)], ['Total opens', L.reduce((a, u) => a + u.m.total, 0)]];
+  $('akpi').innerHTML = k.map(([l, v]) => `<div class="card"><div class="mut">${l}</div><div class="big">${v}</div></div>`).join('');
+}
+function adminCharts() {
+  const L = ADMIN_DATA, cs = getComputedStyle(document.documentElement), mut = cs.getPropertyValue('--mut').trim(), line = cs.getPropertyValue('--line').trim(), pri = cs.getPropertyValue('--pri').trim();
+  const ax = { ticks: { color: mut, precision: 0 }, grid: { color: line }, beginAtZero: true }, axx = { ticks: { color: mut, maxRotation: 0, autoSkip: true }, grid: { display: false } };
+  const mk = (id, cfg) => { const c = $(id); if (c) charts.push(new Chart(c, cfg)) };
+  const legend = { position: 'bottom', labels: { color: mut } };
+  const ds = Array.from({ length: 30 }, (_, i) => ymd(new Date(Date.now() - (29 - i) * DAYMS)));
+  mk('c1', { type: 'bar', data: { labels: ds.map(d => d.slice(5)), datasets: [{ label: 'Opens', data: ds.map(d => L.reduce((a, u) => a + (+(u.days || {})[d] || 0), 0)), backgroundColor: pri, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: axx, y: ax } } });
+  const count = (keys, f) => keys.map(k => L.filter(u => f(u) === k).length);
+  const sk = Object.keys(ST_COL), fk = Object.keys(FQ_COL);
+  mk('c2', { type: 'doughnut', data: { labels: sk, datasets: [{ data: count(sk, u => u.m.status), backgroundColor: sk.map(k => ST_COL[k]), borderWidth: 0 }] }, options: { plugins: { legend } } });
+  mk('c3', { type: 'doughnut', data: { labels: fk, datasets: [{ data: count(fk, u => u.m.freq), backgroundColor: fk.map(k => FQ_COL[k]), borderWidth: 0 }] }, options: { plugins: { legend } } });
+  const now = new Date(), ms = Array.from({ length: 6 }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') });
+  mk('c4', { type: 'bar', data: { labels: ms, datasets: [{ label: 'New users', data: ms.map(m => L.filter(u => u.createdAt && ymd(new Date(u.createdAt)).slice(0, 7) === m).length), backgroundColor: pri, borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { x: axx, y: ax } } });
+  const top = [...L].filter(u => u.m.o30 > 0).sort((a, b) => b.m.o30 - a.m.o30).slice(0, 8);
+  mk('c5', { type: 'bar', data: { labels: top.map(u => u.name || u.email || u.uid), datasets: [{ label: 'Opens', data: top.map(u => u.m.o30), backgroundColor: pri, borderRadius: 4 }] }, options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: ax, y: { ticks: { color: mut }, grid: { display: false } } } } });
+}
+
+/* ---------- tab: Users ---------- */
+V.ausers = () => `<div class="card"><div class="fbar"><label>Search<input id="usrch" placeholder="Name or email" oninput="uFilter()"></label>
+  <label>Status<select id="ustat" onchange="uFilter()"><option value="">All</option><option>Active</option><option>Idle</option><option>Inactive</option><option>Never opened</option></select></label>
+  <button class="btn ghost" onclick="adminRefresh()">Refresh</button><button class="btn ghost" onclick="adminList()">Download Excel</button></div>
+  <div id="ulist" class="mut">Loading...</div>
+  <p class="mut">Active = opened in the last 7 days. Idle = 8 to 30 days. Inactive = over 30 days. Frequency uses days opened in the last 30 (Heavy 15+, Regular 5 to 14, Light 1 to 4). Counting starts from the day this version went live.</p></div>`;
+async function adminUsersTab() {
+  try { await adminEnsure() } catch (e) { return aerr('ulist', e) }
+  if (!$('ulist')) return;
+  const L = ADMIN_DATA; $('ulist').className = 'scroll';
+  $('ulist').innerHTML = `<p><b id="ucount">${L.length}</b> user${L.length === 1 ? '' : 's'}</p><table><tr><th>Name</th><th>Email</th><th>Status</th><th>First opened</th><th>Last opened</th><th class="num">Total opens</th><th class="num">Last 7 days</th><th class="num">Days used (30d)</th><th>Frequency</th><th></th></tr>${L.map(u => { const m = u.m;
+    return `<tr data-s="${m.status}" data-q="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}"><td>${esc(u.name || '-')}</td><td>${esc(u.email || u.uid)}</td><td><span class="badge" style="background:${ST_COL[m.status]}">${m.status}</span></td><td>${day(u.createdAt)}</td><td>${dtm(u.lastSeen)}</td><td class="num">${m.total}</td><td class="num">${m.o7}</td><td class="num">${m.ad}</td><td><span class="badge" style="background:${FQ_COL[m.freq]}">${m.freq}</span></td><td><button class="btn ghost" style="padding:4px 10px" onclick="userManage('${esc(u.uid)}')">Manage</button></td></tr>` }).join('')}</table>`;
+}
+function uFilter() {
+  const q = $('usrch').value.trim().toLowerCase(), s = $('ustat').value; let n = 0;
+  document.querySelectorAll('#ulist tr[data-s]').forEach(r => { const ok = (!s || r.dataset.s === s) && (!q || r.dataset.q.includes(q)); r.classList.toggle('hide', !ok); if (ok) n++ });
+  $('ucount').textContent = n;
+}
+function userManage(uid) {
+  const u = ADMIN_DATA.find(x => x.uid === uid); if (!u) return;
+  const sb = $('sbody'); sb.style.maxWidth = '460px';
+  sb.innerHTML = `<h3 style="margin:0">Manage user</h3><div class="mut">${esc(u.email || u.uid)}</div>
+    <label>Name<input id="mun" value="${esc(u.name || '')}"></label>
+    <button class="btn" onclick="userSaveName('${esc(uid)}')">Save name</button>
+    <button class="btn ghost" onclick="userReset('${esc(uid)}')">Reset usage counters</button>
+    <button class="btn ghost" style="color:var(--r)" onclick="userRemove('${esc(uid)}')">Remove profile record</button>
+    <button class="btn ghost" onclick="smc()">Close</button>`;
+  $('sm').classList.remove('hide');
+}
+async function userSaveName(uid) {
+  const name = $('mun').value.trim(); if (!IS_ADMIN) return;
+  try { await within(db.collection('users').doc(uid).set({ name }, { merge: true }), 15000); if (ADMIN_RAW[uid]) ADMIN_RAW[uid].name = name; adminRebuild(); smc(); toast('Saved'); adminUsersTab() }
+  catch (e) { toast('Could not save. Publish the latest firestore.rules.') }
+}
+async function userReset(uid) {
+  if (!IS_ADMIN || !confirm('Reset this user\'s open count and history?')) return;
+  try { await within(db.collection('users').doc(uid).set({ opens: 0, days: firebase.firestore.FieldValue.delete() }, { merge: true }), 15000); const r = ADMIN_RAW[uid]; if (r) { r.opens = 0; delete r.days } adminRebuild(); smc(); toast('Reset'); adminUsersTab() }
+  catch (e) { toast('Could not reset. Publish the latest firestore.rules.') }
+}
+async function userRemove(uid) {
+  if (!IS_ADMIN || !confirm('Remove this profile record?\nTheir login and encrypted data are not deleted. The record returns when they next open the app.')) return;
+  try { await within(db.collection('users').doc(uid).delete(), 15000); delete ADMIN_RAW[uid]; adminRebuild(); smc(); toast('Removed'); adminUsersTab() }
+  catch (e) { toast('Could not remove. Publish the latest firestore.rules.') }
 }
 async function adminList() {
   if (!IS_ADMIN) return;
   if (!window.XLSX) return toast('Excel library did not load');
-  try {
-    const rows = (await adminFetch()).map(u => { const p = u.profile || {}; return { Name: p.name || '', Email: p.email || '', Joined: day(p.createdAt), 'Last active': day(p.lastSeen), 'User ID': u.uid } });
-    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Users'); XLSX.writeFile(wb, 'finrec-users-' + today() + '.xlsx');
-  } catch (e) { console.error(e); toast('Export failed') }
+  const rows = ADMIN_DATA.map(u => ({ Name: u.name || '', Email: u.email || '', Status: u.m.status, 'First opened': day(u.createdAt), 'Last opened': dtm(u.lastSeen), 'Total opens': u.m.total, 'Opens last 7 days': u.m.o7, 'Opens last 30 days': u.m.o30, 'Days used (30d)': u.m.ad, Frequency: u.m.freq }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Users'); XLSX.writeFile(wb, 'users-' + today() + '.xlsx');
 }
-async function adminImport(input) {
-  const file = input.files[0]; input.value = ''; if (!file || !IS_ADMIN) return;
+
+/* ---------- tab: Notifications ---------- */
+V.anotif = () => `<div class="card"><h3>New notification</h3>
+  <form onsubmit="return false" style="flex-direction:column;align-items:stretch">
+    <input id="nt" maxlength="80" placeholder="Title">
+    <textarea id="nb" maxlength="400" placeholder="Message" style="min-height:90px;font:inherit"></textarea>
+    <div class="bar2" style="margin:0">
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="radio" name="nto" value="all" checked onchange="nMode()">All users</label>
+      <label style="flex-direction:row;align-items:center;gap:6px"><input type="radio" name="nto" value="sel" onchange="nMode()">Selected users <span id="nsel" class="mut">(0)</span></label>
+    </div>
+    <div id="nrecw" class="hide"><input id="nsrch" placeholder="Search users" oninput="nFilter()" style="width:100%;margin-bottom:8px">
+      <div id="nrec" style="max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px"></div></div>
+    <button class="btn" onclick="notifSend()">Send</button>
+  </form>
+  <p class="mut">Users see it in their notification bell, and as a phone alert if they allowed it. It reaches closed apps only the next time they open.</p></div>
+<br><div class="card"><h3>Sent notifications</h3><div id="nhist" class="mut">Loading...</div></div>`;
+async function adminNotifTab() {
+  notifHistory();
+  try { await adminEnsure() } catch (e) { return }
+  if (!$('nrec')) return;
+  $('nrec').innerHTML = ADMIN_DATA.map(u => `<label class="rec" data-q="${esc(((u.name || '') + ' ' + (u.email || '')).toLowerCase())}" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;padding:4px 0"><input type="checkbox" class="usel" value="${esc(u.uid)}" onchange="selCount()">${esc(u.name || '-')} <span class="mut">${esc(u.email || '')}</span></label>`).join('') || '<span class="mut">No users yet.</span>';
+}
+function nMode() { $('nrecw').classList.toggle('hide', document.querySelector('input[name=nto]:checked').value === 'all') }
+function nFilter() { const q = $('nsrch').value.trim().toLowerCase(); document.querySelectorAll('#nrec .rec').forEach(r => r.classList.toggle('hide', !!q && !r.dataset.q.includes(q))) }
+function selCount() { const n = document.querySelectorAll('.usel:checked').length; if ($('nsel')) $('nsel').textContent = '(' + n + ')' }
+async function notifSend() {
+  if (!IS_ADMIN) return;
+  const title = $('nt').value.trim(), body = $('nb').value.trim();
+  if (!title) return toast('Add a title');
+  const sel = document.querySelector('input[name=nto]:checked').value === 'sel';
+  const ids = [...document.querySelectorAll('.usel:checked')].map(c => c.value);
+  if (sel && !ids.length) return toast('Tick at least one user');
+  if (!confirm('Send to ' + (sel ? ids.length + ' selected user(s)' : 'ALL users') + '?')) return;
   try {
-    const b = JSON.parse(await file.text());
-    if (b.type !== 'finrec-admin-backup' || !Array.isArray(b.users)) return alert('This is not a FinRec admin backup file.');
+    const nid = String(9e12 - Date.now()).padStart(14, '0') + '-' + Math.random().toString(36).slice(2, 6);   // sorts newest first
+    await within(db.collection('notifications').doc(nid).set({ title, body, to: sel ? ids : ['all'], createdAt: Date.now(), by: user.email }), 15000);
+    $('nt').value = ''; $('nb').value = ''; toast('Sent'); notifHistory(true);
+  } catch (e) { console.error(e); toast('Could not send. Publish the latest firestore.rules.') }
+}
+async function notifLoad(force) {
+  if (!force && NH.t && Date.now() - NH.t < 300000) return NH.list;
+  const s = await within(db.collection('notifications').orderBy('createdAt', 'desc').limit(20).get({ source: 'server' }), 15000);
+  NH = { t: Date.now(), list: s.docs.map(d => ({ id: d.id, ...d.data() })) }; return NH.list;
+}
+async function notifHistory(force) {
+  const e = $('nhist'); if (!e) return;
+  try {
+    const L = await notifLoad(force); e.className = '';
+    e.innerHTML = L.length ? `<table><tr><th>Sent</th><th>Title</th><th>Message</th><th>To</th><th></th></tr>${L.map(n => `<tr><td>${dtm(n.createdAt)}</td><td>${esc(n.title || '')}</td><td style="white-space:normal;min-width:180px">${esc(n.body || '')}</td><td>${(n.to || [])[0] === 'all' ? 'All users' : (n.to || []).length + ' user(s)'}</td><td><button class="btn ghost" style="padding:4px 10px" onclick="notifDel('${esc(n.id)}')">Delete</button></td></tr>`).join('')}</table><p class="mut">Showing the latest 20.</p>` : 'Nothing sent yet.';
+  } catch (er) { console.error(er); e.textContent = 'Could not load. Check the connection and that the latest firestore.rules are published.' }
+}
+async function notifDel(id) {
+  if (!IS_ADMIN || !confirm('Delete this notification for everyone?')) return;
+  try { await within(db.collection('notifications').doc(id).delete(), 15000); notifHistory(true) } catch (e) { toast('Could not delete') }
+}
+
+/* ---------- tab: App (name + logo) ---------- */
+V.aapp = () => `<div class="grid">
+  <div class="card"><h3>App name</h3>
+    <label>App name<input id="brname" maxlength="40" value="${esc(APP.name)}"></label>
+    <p class="mut">Shows in the browser tab title, login screen and reports.</p></div>
+  <div class="card"><h3>Logo</h3>
+    <p class="mut">Header and login screen.</p>
+    <div class="bar2"><img id="brprev" src="${esc(APP.logo || 'logo.png')}" alt="Logo" style="height:56px;max-width:200px;object-fit:contain;border:1px solid var(--line);border-radius:10px;padding:4px;background:#fff">
+      <label class="btn ghost filebtn">Change logo<input type="file" accept="image/*" class="hide" onchange="brandPick(this,'logo')"></label>
+      <button class="btn ghost" onclick="brandDefault('logo')">Default</button></div>
+    <p class="mut">Wide PNG with a transparent or white background works best.</p></div>
+  <div class="card"><h3>App icon</h3>
+    <p class="mut">Browser tab and iPhone home-screen icon.</p>
+    <div class="bar2"><img id="bricon" src="${esc(APP.icon || 'icon-192.png')}" alt="Icon" style="height:56px;width:56px;object-fit:contain;border:1px solid var(--line);border-radius:12px;padding:4px;background:#fff">
+      <label class="btn ghost filebtn">Change icon<input type="file" accept="image/*" class="hide" onchange="brandPick(this,'icon')"></label>
+      <button class="btn ghost" onclick="brandDefault('icon')">Default</button></div>
+    <p class="mut">Square image. It is centred on a square canvas.</p></div>
+</div>
+<br><button class="btn" onclick="brandSave()">Save name, logo and icon</button>
+<p class="mut">An already installed Android app keeps its old icon until it is installed again.</p>`;
+
+
+/* ---------- tab: Backup (export / import everything, JSON or Excel) ---------- */
+const bkFile = users => ({ type: 'finrec-admin-backup', version: 2, exportedAt: new Date().toISOString(), users });
+function download(name, obj) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const bkMsg = (t, c) => { const e = $('bkmsg'); if (e) { e.className = c || 'mut'; e.textContent = t } };
+/* every user, admin included: readable profile + encrypted vault (money data stays encrypted) */
+async function bkFetch() {
+  const all = async n => { const o = {}; (await within(db.collection(n).get({ source: 'server' }), 60000)).forEach(d => o[d.id] = d.data()); return o };
+  const [us, vs] = await Promise.all([all('users'), all('vaults')]);
+  return [...new Set([...Object.keys(us), ...Object.keys(vs)])].map(uid => ({ uid, profile: us[uid] || null, vault: vs[uid] || null }));
+}
+V.abk = () => `<div class="grid">
+  <div class="card"><h3>Export everything</h3>
+    <p class="mut">All users, admin included: profile, first and last opened, usage history and each person's encrypted data.</p>
+    <div class="bar2"><button class="btn" onclick="bkExport('json')">Export JSON</button><button class="btn ghost" onclick="bkExport('xlsx')">Export Excel</button></div></div>
+  <div class="card"><h3>Import and restore</h3>
+    <p class="mut">Choose a JSON or Excel file exported from here. A safety copy of the current data downloads first. Users who reset their encryption after the backup was made are skipped.</p>
+    <label class="btn ghost filebtn">Choose file<input type="file" accept=".json,.xlsx,.xls" class="hide" onchange="bkImport(this)"></label></div>
+</div>
+<div id="bkmsg" class="mut" style="margin:12px 0"></div>
+<p class="mut">Money data (accounts, transactions) is saved in its encrypted form. Only each user's own password can open it, so it will not be readable in the Excel file. Keep backup files private.</p>`;
+const BKCH = 30000;
+function bkExcel(L) {
+  if (!window.XLSX) throw new Error('Excel library did not load');
+  const us = L.map(u => { const { name, email, isAdmin, otpOn, createdAt, lastSeen, opens, days, ...rest } = u.profile || {};
+    return { uid: u.uid, name: name || '', email: email || '', isAdmin: !!isAdmin, otpOn: !!otpOn, createdAt: createdAt || '', lastSeen: lastSeen || '', opens: opens || 0, days: JSON.stringify(days || {}), other: JSON.stringify(rest), 'Created (readable)': day(createdAt), 'Last opened (readable)': dtm(lastSeen), 'Has data': u.vault ? 'yes' : 'no' } });
+  const vs = []; L.forEach(u => { if (!u.vault) return; const j = JSON.stringify(u.vault); for (let i = 0, k = 0; i < j.length; i += BKCH, k++) vs.push({ uid: u.uid, part: k, data: j.slice(i, i + BKCH) }) });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ type: 'finrec-admin-backup', version: 2, exportedAt: new Date().toISOString() }]), 'Info');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(us), 'Users');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(vs, { header: ['uid', 'part', 'data'] }), 'Vaults');
+  XLSX.writeFile(wb, 'finrec-all-users-' + today() + '.xlsx');
+}
+async function bkExport(kind) {
+  if (!IS_ADMIN) return;
+  bkMsg('Collecting data...');
+  try {
+    await flush(); const L = await bkFetch();
+    if (kind === 'json') download('finrec-all-users-' + today() + '.json', bkFile(L)); else bkExcel(L);
+    bkMsg('Exported ' + L.length + ' user' + (L.length === 1 ? '' : 's') + ', admin included.', 'g');
+  } catch (e) { console.error(e); bkMsg('Export failed. Check the connection and that the latest firestore.rules are published.', 'r') }
+}
+function cleanProfile(p, self) {
+  const o = {}; if (!p || typeof p !== 'object') return o;
+  if (typeof p.name === 'string') o.name = p.name.slice(0, 80);
+  if (typeof p.email === 'string') o.email = p.email.slice(0, 200);
+  ['createdAt', 'lastSeen', 'opens'].forEach(k => { if (p[k] !== '' && p[k] != null && Number.isFinite(+p[k])) o[k] = +p[k] });
+  if (self && p.isAdmin === true) o.isAdmin = true;
+  if (self && p.otpOn === true) o.otpOn = true;
+  if (p.days && typeof p.days === 'object') { o.days = {}; Object.entries(p.days).slice(0, 800).forEach(([k, v]) => { if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(+v)) o.days[k] = +v }) }
+  return o;
+}
+async function bkReadExcel(f) {
+  if (!window.XLSX) throw new Error('Excel library did not load');
+  const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+  const rows = n => wb.Sheets[n] ? XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: '' }) : [];
+  const info = rows('Info')[0]; if (!info || info.type !== 'finrec-admin-backup') throw new Error('not a backup');
+  const tf = v => v === true || /^true$/i.test(String(v)), users = {};
+  rows('Users').forEach(r => {
+    const uid = String(r.uid || ''); if (!uid) return;
+    const p = { name: String(r.name || ''), email: String(r.email || ''), opens: +r.opens || 0 };
+    if (tf(r.isAdmin)) p.isAdmin = true; if (tf(r.otpOn)) p.otpOn = true;
+    if (r.createdAt !== '') p.createdAt = +r.createdAt; if (r.lastSeen !== '') p.lastSeen = +r.lastSeen;
+    try { p.days = JSON.parse(r.days || '{}') } catch (e) { p.days = {} }
+    try { Object.assign(p, JSON.parse(r.other || '{}')) } catch (e) {}
+    users[uid] = { uid, profile: p, vault: null };
+  });
+  const parts = {}; rows('Vaults').forEach(r => { (parts[String(r.uid)] = parts[String(r.uid)] || []).push([+r.part, String(r.data)]) });
+  Object.entries(parts).forEach(([uid, a]) => { const v = JSON.parse(a.sort((x, y) => x[0] - y[0]).map(x => x[1]).join('')); (users[uid] = users[uid] || { uid, profile: null, vault: null }).vault = v });
+  return { type: info.type, version: info.version, exportedAt: info.exportedAt, users: Object.values(users) };
+}
+async function bkImport(input) {
+  const file = input.files[0]; input.value = ''; if (!file || !IS_ADMIN) return;
+  let b; bkMsg('Reading file...');
+  try { b = /\.xlsx?$/i.test(file.name) ? await bkReadExcel(file) : JSON.parse(await file.text()) } catch (e) { console.error(e); return bkMsg('Could not read that file. Use a JSON or Excel file exported from here.', 'r') }
+  if (!b || b.type !== 'finrec-admin-backup' || !Array.isArray(b.users)) return bkMsg('This is not a backup file from this admin area.', 'r');
+  try {
     await flush();
-    const now = await adminFetch(), cur = Object.fromEntries(now.map(u => [u.uid, u]));
-    const okId = id => typeof id === 'string' && id && !id.includes('/');
+    const now = await bkFetch(), cur = Object.fromEntries(now.map(u => [u.uid, u]));
+    const okId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
     const rows = b.users.filter(u => okId(u.uid));
     const reset = u => u.vault && cur[u.uid] && cur[u.uid].vault && cur[u.uid].vault.kid !== u.vault.kid;
     const skipped = rows.filter(reset).length;
-    if (!confirm('Restore ' + (rows.length - skipped) + ' users from ' + String(b.exportedAt).slice(0, 10) + '?\nTheir current records will be replaced.' + (skipped ? '\n\n' + skipped + ' skipped: they reset their encryption after this backup.' : ''))) return;
-    download('finrec-before-import-' + today() + '.json', backupFile(now));
+    if (!confirm('Restore ' + (rows.length - skipped) + ' users from ' + String(b.exportedAt).slice(0, 10) + '?\nTheir current records will be replaced.' + (skipped ? '\n\n' + skipped + ' skipped: they reset their encryption after this backup.' : ''))) return bkMsg('Cancelled.');
+    download('finrec-before-import-' + today() + '.json', bkFile(now));
     let done = 0;
     for (const u of rows) {
-      if (reset(u)) continue;
-      if (u.profile) await within(db.collection('users').doc(u.uid).set(u.profile), 15000);
-      if (u.vault) {
+      if (reset(u)) continue; bkMsg('Restoring ' + (done + 1) + ' of ' + (rows.length - skipped) + '...');
+      if (u.profile) await within(db.collection('users').doc(u.uid).set(cleanProfile(u.profile, u.uid === user.id)), 15000);
+      if (u.vault && typeof u.vault === 'object' && !Array.isArray(u.vault)) {
         const c = cur[u.uid] && cur[u.uid].vault;   // keep the user's present password
-        await within(db.collection('vaults').doc(u.uid).set({ ...u.vault, ...(c ? { salt: c.salt, iter: c.iter, skw: c.skw } : {}), t: Date.now() }), 15000);
+        await within(db.collection('vaults').doc(u.uid).set({ ...u.vault, ...(c ? { salt: c.salt, iter: c.iter, skw: c.skw } : {}), t: Date.now() }), 20000);
       }
       done++;
     }
     /* if the admin's own record was restored, reload so the open copy does not overwrite it */
-    if (rows.some(u => u.uid === user.id && u.vault)) { localStorage.removeItem(vaultKey()); alert('Restored ' + done + ' users. FinRec will now restart.'); return location.reload() }
-    toast('Restored ' + done + ' users'); adminLoad();
-  } catch (e) { console.error(e); alert('Import stopped: ' + (e.message || 'unreadable file') + '. You can run the same file again.') }
+    if (rows.some(u => u.uid === user.id && u.vault)) { localStorage.removeItem(vaultKey()); alert('Restored ' + done + ' users. The app will now restart.'); return location.reload() }
+    ADMIN_AT = 0; bkMsg('Restored ' + done + ' users.', 'g');
+  } catch (e) { console.error(e); bkMsg('Import stopped: ' + (e.message || 'error') + '. You can run the same file again.', 'r') }
+}
+
+/* ---------- tab: Database ---------- */
+V.adb = () => `<div class="bar2"><button class="btn ghost" onclick="adminRefresh()">Refresh</button></div>
+<div class="grid">
+  <div class="card"><h3>Connection</h3><div id="dbconn" class="mut">Checking...</div></div>
+  <div class="card"><h3>Maintenance</h3>
+    <p class="mut">Changes apply to everyone and cannot be undone.</p>
+    <div class="bar2" style="flex-direction:column;align-items:stretch">
+      <button class="btn ghost" onclick="dbNotifPurge(false)">Delete notifications older than 30 days</button>
+      <button class="btn ghost" onclick="dbNotifPurge(true)">Delete all notifications</button>
+      <button class="btn ghost" onclick="adminFull()">Reload all users (full read)</button>
+      <button class="btn ghost" style="color:var(--r)" onclick="dbResetUsage()">Reset usage counters for all users</button>
+    </div></div>
+</div>
+<br><div class="card"><h3>Collections</h3><div id="dbcols" class="mut">Loading...</div></div>
+<br><div class="card"><h3>Access rules in force</h3>
+  <table><tr><th>Who</th><th>Can do</th></tr>
+  <tr><td>Each user</td><td style="white-space:normal">Read and write only their own profile and encrypted vault</td></tr>
+  <tr><td>Admin</td><td style="white-space:normal">Read all user profiles and usage, edit or remove profile records, manage notifications and app name or logo, and export or restore backups. Vault data (accounts, transactions) is only ever handled in encrypted form.</td></tr>
+  <tr><td>Everyone</td><td style="white-space:normal">Read app name and logo. Signed-in users read notifications sent to them.</td></tr></table></div>`;
+async function dbPing() {
+  try { const t0 = performance.now(), d = await within(db.collection('config').doc('app').get({ source: 'server' }), 10000); DB_PING = { ok: true, ms: Math.round(performance.now() - t0) + ' ms', has: d.exists } }
+  catch (e) { DB_PING = { ok: false, ms: '-', has: false } }
+}
+async function adminDbTab() {
+  const cfg = window.FIREBASE_CONFIG || {};
+  if (!DB_PING) await dbPing();
+  if ($('dbconn')) $('dbconn').innerHTML = `<table><tr><td>Status</td><td><b class="${DB_PING.ok ? 'g' : 'r'}">${DB_PING.ok ? 'Connected' : 'Not reachable'}</b></td></tr><tr><td>Response time</td><td>${DB_PING.ms}</td></tr><tr><td>Project ID</td><td>${esc(cfg.projectId || '-')}</td></tr><tr><td>Auth domain</td><td>${esc(cfg.authDomain || '-')}</td></tr><tr><td>Signed in as</td><td>${esc(user.email)}</td></tr><tr><td>Browser online</td><td>${navigator.onLine ? 'Yes' : 'No'}</td></tr></table><p><button class="btn ghost" onclick="dbPing().then(adminDbTab)">Test again</button></p>`;
+  try { await adminEnsure() } catch (e) { return aerr('dbcols', e) }
+  let nl = []; try { nl = await notifLoad() } catch (e) {}
+  const ub = ADMIN_DATA.reduce((a, u) => { const { m, ...r } = u; return a + JSON.stringify(r).length }, 0), nb = nl.reduce((a, n) => a + JSON.stringify(n).length, 0), cb = JSON.stringify({ name: APP.name, logo: APP.logo, icon: APP.icon }).length;
+  if ($('dbcols')) { $('dbcols').className = 'scroll'; $('dbcols').innerHTML = `<table><tr><th>Collection</th><th>Holds</th><th class="num">Documents</th><th class="num">Approx size</th><th>Admin access</th></tr>
+    <tr><td>users</td><td>Name, email, first and last opened, usage counters</td><td class="num">${ADMIN_DATA.length}</td><td class="num">${kb(ub)}</td><td>Read, edit, remove</td></tr>
+    <tr><td>notifications</td><td>Messages sent to users</td><td class="num">${nl.length >= 20 ? '20+' : nl.length}</td><td class="num">${kb(nb)}</td><td>Read, send, delete</td></tr>
+    <tr><td>config</td><td>App name and logo</td><td class="num">${DB_PING.has ? 1 : 0}</td><td class="num">${kb(cb)}</td><td>Read, edit</td></tr>
+    <tr><td>vaults</td><td>Each user's encrypted money data</td><td class="num">-</td><td class="num">-</td><td>Backup and restore only (encrypted)</td></tr>
+    <tr><td>admins</td><td>Who is an admin (set in Firebase console)</td><td class="num">-</td><td class="num">-</td><td>None</td></tr></table><p class="mut">Counts come from data already loaded, so opening this tab does not scan the database.</p>` }
+}
+async function dbNotifPurge(all) {
+  if (!IS_ADMIN || !confirm(all ? 'Delete ALL notifications?' : 'Delete notifications older than 30 days?')) return;
+  try {
+    const col = db.collection('notifications'), s = await within((all ? col : col.where('createdAt', '<', Date.now() - 30 * DAYMS)).get({ source: 'server' }), 20000);
+    let b = db.batch(), n = 0; for (const d of s.docs) { b.delete(d.ref); if (++n % 400 === 0) { await b.commit(); b = db.batch() } }
+    if (n % 400) await b.commit(); NH.t = 0; toast('Deleted ' + n); adminDbTab();
+  } catch (e) { console.error(e); toast('Failed. Publish the latest firestore.rules.') }
+}
+async function dbResetUsage() {
+  if (!IS_ADMIN || !confirm('Reset open counts and history for ALL users?')) return;
+  try {
+    await adminEnsure('full'); let b = db.batch(), n = 0;
+    for (const u of ADMIN_DATA) { b.set(db.collection('users').doc(u.uid), { opens: 0, days: firebase.firestore.FieldValue.delete() }, { merge: true }); const r = ADMIN_RAW[u.uid]; if (r) { r.opens = 0; delete r.days } if (++n % 400 === 0) { await b.commit(); b = db.batch() } }
+    if (n % 400) await b.commit(); adminRebuild(); toast('Reset ' + n + ' users'); adminDbTab();
+  } catch (e) { console.error(e); toast('Failed. Publish the latest firestore.rules.') }
+}
+
+/* ---------- tab: Admin (details, name, email, security) ---------- */
+V.aacct = () => { const u = auth.currentUser, md = (u && u.metadata) || {}, f = t => t ? new Date(t).toLocaleString('en-GB') : '-';
+  return `<div class="grid">
+  <div class="card"><h3>Admin details</h3><table>
+    <tr><td>Role</td><td>Administrator</td></tr><tr><td>Name</td><td>${esc(S.name || '-')}</td></tr><tr><td>Email</td><td>${esc(user.email)}</td></tr>
+    <tr><td>User ID</td><td style="white-space:normal;word-break:break-all">${esc(user.id)}</td></tr>
+    <tr><td>Account created</td><td>${esc(f(md.creationTime))}</td></tr><tr><td>Last sign-in</td><td>${esc(f(md.lastSignInTime))}</td></tr></table></div>
+  <div class="card"><h3>Edit name</h3><form onsubmit="return adminSaveName(event)"><label>Name<input id="uname" value="${esc(S.name || '')}" required></label><button class="btn">Save</button></form></div>
+  <div class="card"><h3>Change email</h3><form onsubmit="return adminEmail(event)" style="flex-direction:column;align-items:stretch">
+    <label>New email<input id="nem" type="email" required autocomplete="email"></label>
+    <label>Current password<input id="nempw" type="password" required autocomplete="current-password"></label>
+    <button class="btn">Send verification link</button></form>
+    <div id="emsg" class="mut"></div><p class="mut">The email changes after you open the link sent to the new address. Then sign in again with it.</p></div>
+</div>` };
+const onoff = on => `<span class="badge" style="background:${on ? '#15803d' : '#6b7280'}">${on ? 'On' : 'Off'}</span>`;
+const OTP_SCRIPT = em => `var ADMIN_EMAIL = '${em}';
+function doPost(e){
+  var d = JSON.parse(e.postData.contents), c = CacheService.getScriptCache();
+  if (d.action === 'otp_send') {
+    if (c.get('last')) return ContentService.createTextOutput('wait');
+    c.put('last', '1', 30);
+    var code = ('000000' + (parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,8),16) % 1000000)).slice(-6);
+    c.put('otp', code, 600); c.put('tries', '0', 600);
+    MailApp.sendEmail({to: ADMIN_EMAIL, subject: 'Your admin sign-in code', body: 'Your code is ' + code + '. It expires in 10 minutes.'});
+    return ContentService.createTextOutput('ok');
+  }
+  if (d.action === 'otp_check') {
+    var n = parseInt(c.get('tries') || '99', 10) + 1; c.put('tries', String(n), 600);
+    if (n <= 5 && c.get('otp') && c.get('otp') === String(d.code)) { c.remove('otp'); return ContentService.createTextOutput('ok'); }
+    return ContentService.createTextOutput('no');
+  }
+  MailApp.sendEmail({to: d.to, subject: d.subject, body: 'Your report is attached.',
+    attachments: [Utilities.newBlob(Utilities.base64Decode(d.pdf), 'application/pdf', d.filename)]});
+  return ContentService.createTextOutput('ok');
+}`;
+V.asec = () => { const d = DEV() || {}, bioOn = !!d.bio, otp = otpOn();
+  return `<div class="grid">
+  <div class="card wide"><h3>Sign-in security</h3>
+    <div class="srow"><div><b>Fingerprint</b><span class="mut">Open the app with fingerprint or face unlock on this device.</span></div>
+      <div class="bar2" style="margin:0">${onoff(bioOn)}${bioOn || BIO_OK ? `<button class="btn ghost" onclick="toggleBio()">${bioOn ? 'Turn off' : 'Turn on'}</button>` : '<span class="mut">Not available on this device</span>'}</div></div>
+    <div class="srow"><div><b>PIN</b><span class="mut">6-digit PIN used to open the app on this device.</span></div>
+      <button class="btn ghost" onclick="showSetPin()">Change PIN</button></div>
+    <div class="srow"><div><b>Email code (OTP)</b><span class="mut">Ask for a 6-digit code sent to ${esc(user.email)} every time the admin area is opened.</span></div>
+      <div class="bar2" style="margin:0">${onoff(otp)}${otp ? '<button class="btn ghost" onclick="otpDisable()">Turn off</button>' : '<button class="btn ghost" onclick="document.getElementById(\'otpset\').classList.remove(\'hide\');document.getElementById(\'otpset\').scrollIntoView({behavior:\'smooth\'})">Set up</button>'}</div></div>
+    <div class="srow"><div><b>This device</b><span class="mut">Remove your PIN, fingerprint and local copy from this device.</span></div>
+      <button class="btn ghost" onclick="removeDevice()">Sign out</button></div>
+  </div>
+  <div class="card${otp ? '' : ' hide'}" id="otpset"><h3>Email code (OTP) setup</h3>
+    <ol class="mut"><li>Open script.google.com, create a project, and paste the script below. It replaces the old email-report script and still sends reports.</li>
+    <li>Deploy, New deployment, type Web app, Execute as: Me, Who has access: Anyone. Authorise it.</li>
+    <li>Paste the Web app URL here and save.</li><li>Press Send test code, enter the code from your email, and confirm.</li></ol>
+    <div class="bar2"><input id="murl2" style="flex:1;min-width:200px" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(S.mailUrl || '')}"><button class="btn ghost" onclick="otpSaveUrl()">Save URL</button></div>
+    <div class="bar2"><button class="btn" onclick="otpEnableStart()" ${otp ? 'disabled' : ''}>Send test code</button><span id="otpst" class="mut"></span></div>
+    <div id="otpconf" class="bar2 hide"><input id="otest" inputmode="numeric" maxlength="6" placeholder="6-digit code" style="width:150px"><button class="btn" onclick="otpEnableConfirm()">Confirm and turn on</button></div>
+    <details><summary class="mut">Script to paste</summary><textarea readonly style="min-height:260px">${esc(OTP_SCRIPT(user.email))}</textarea></details>
+    <p class="mut">The code is created and checked by your own script, so it never sits in this page. It guards the admin screens of this app. Firebase itself is still protected by your password, PIN and fingerprint.</p>
+    <p class="mut">If you ever lose access to the email, set the field otpOn to false on your record in the Firebase console, users collection.</p></div>
+  <div class="card"><h3>Change password</h3><form onsubmit="return changePassword(event)" style="flex-direction:column;align-items:stretch"><input id="opw" type="password" placeholder="Current password" autocomplete="current-password" required><input id="npw" type="password" minlength="10" placeholder="New password" autocomplete="new-password" required><input id="npw2" type="password" minlength="10" placeholder="Confirm password" autocomplete="new-password" required><button class="btn">Update</button></form><div id="pwmsg" class="mut"></div></div>
+</div>` };
+
+/* ---------- email code (OTP) for the admin area ---------- */
+let OTP_OK = false, OTP_SENT = false;
+const otpOn = () => !!user && localStorage.getItem('wt_otp_' + user.id) === '1';
+async function otpCall(body) {
+  if (!S || !S.mailUrl) throw new Error('no url');
+  const r = await within(fetch(S.mailUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }), 25000);
+  return (await r.text()).trim();
+}
+function otpGuard() {
+  const g = $('otpgate');
+  if (!IS_ADMIN || !otpOn() || OTP_OK) { if (g) g.remove(); return false }
+  if (!g) {
+    const d = document.createElement('div'); d.id = 'otpgate'; d.className = 'modal'; d.style.cssText = 'align-items:center;background:var(--bg);z-index:40';
+    d.innerHTML = `<div class="sheet" style="border-radius:20px;max-width:380px;text-align:center"><img class="wordmark" src="${esc(APP.logo || 'logo.png')}" alt="" style="margin:0 auto;height:40px"><h3 style="margin:0">Enter your code</h3>
+      <p id="otpmsg" class="mut">Sending a 6-digit code to ${esc(user.email)}...</p>
+      <input id="otpin" inputmode="numeric" maxlength="6" autocomplete="one-time-code" style="font-size:28px;letter-spacing:.4em;text-align:center;font-weight:800" onkeydown="if(event.key==='Enter')otpVerify()">
+      <button class="btn" onclick="otpVerify()">Verify</button><button class="btn ghost" onclick="otpSend()">Send a new code</button><button class="btn ghost" onclick="lockApp()">Lock</button></div>`;
+    document.body.appendChild(d);
+  }
+  if (!OTP_SENT) { OTP_SENT = true; otpSend() }
+  return true;
+}
+async function otpSend() {
+  const m = $('otpmsg'); if (!m) return; m.className = 'mut'; m.textContent = 'Sending a 6-digit code to ' + user.email + '...';
+  try { const r = await otpCall({ action: 'otp_send' }); if (r === 'wait') { m.textContent = 'Please wait 30 seconds before asking for another code.'; return } if (r !== 'ok') throw new Error('bad reply'); m.textContent = 'Code sent to ' + user.email + '. It is valid for 10 minutes.' }
+  catch (e) { m.className = 'r'; m.textContent = 'Could not send the code. Check the Apps Script URL and deployment.' }
+}
+async function otpVerify() {
+  const c = $('otpin').value.trim(), m = $('otpmsg'); m.className = 'r';
+  if (!/^\d{6}$/.test(c)) { m.textContent = 'Enter the 6-digit code.'; return }
+  try {
+    if ((await otpCall({ action: 'otp_check', code: c })) === 'ok') { OTP_OK = true; $('otpgate').remove(); go(tab) }
+    else m.textContent = 'Wrong or expired code. Send a new one if needed.';
+  } catch (e) { m.textContent = 'Could not check the code. Check the connection.' }
+}
+function otpSaveUrl() { S.mailUrl = $('murl2').value.trim(); save(); toast('Saved') }
+async function otpEnableStart() {
+  if (!S.mailUrl) return toast('Save the Apps Script URL first');
+  const m = $('otpst'); m.className = 'mut'; m.textContent = 'Sending...';
+  try { const r = await otpCall({ action: 'otp_send' }); if (r === 'wait') { m.textContent = 'Please wait 30 seconds, then try again.'; return } if (r !== 'ok') throw new Error('bad reply'); m.textContent = 'Code sent. Enter it below.'; $('otpconf').classList.remove('hide') }
+  catch (e) { m.className = 'r'; m.textContent = 'Could not send. Check the URL, that access is set to Anyone, and that you pasted the new script.' }
+}
+async function otpEnableConfirm() {
+  const c = $('otest').value.trim(), m = $('otpst'); m.className = 'r';
+  try {
+    if ((await otpCall({ action: 'otp_check', code: c })) !== 'ok') { m.textContent = 'Wrong or expired code.'; return }
+    await within(db.collection('users').doc(user.id).set({ otpOn: true }, { merge: true }), 15000);
+    localStorage.setItem('wt_otp_' + user.id, '1'); OTP_OK = true; toast('Email code turned on'); go('asec');
+  } catch (e) { m.textContent = 'Could not turn on. Try again.' }
+}
+async function otpDisable() {
+  if (!confirm('Turn off the email code?')) return;
+  try { await within(db.collection('users').doc(user.id).set({ otpOn: false }, { merge: true }), 15000); localStorage.removeItem('wt_otp_' + user.id); toast('Email code turned off'); go('asec') }
+  catch (e) { toast('Could not turn off. Try again.') }
+}
+function adminSaveName(e) {
+  const n = $('uname').value.trim(); saveName(e);
+  if (n) within(db.collection('users').doc(user.id).set({ name: n }, { merge: true })).catch(() => {});
+  return false;
+}
+async function adminEmail(e) {
+  e.preventDefault(); const m = $('emsg'), u = auth.currentUser; m.className = 'r';
+  if (!u) { m.textContent = 'Sign in again first.'; return false }
+  try {
+    await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, $('nempw').value));
+    await u.verifyBeforeUpdateEmail($('nem').value.trim());
+    m.className = 'g'; m.textContent = 'Verification link sent to ' + $('nem').value.trim() + '.'; $('nempw').value = '';
+  } catch (er) { m.textContent = authMsg(er) }
+  return false;
 }
 </script>
 <script>
@@ -1612,11 +2197,12 @@ const MENU = [
   ['Settings', '⚙️', [['admin', 'Profile & security'], ['cats', 'Categories'], ['data', 'Backup & email']]]
 ];
 const lastSub = {};
-const ADMIN_TAB = ['Admin', '🛡️', [['panel', 'All users']]];
+const ADMIN_MENU = [['Overview', '', [['panel', 'Overview']]], ['Users', '', [['ausers', 'Users']]], ['Notifications', '', [['anotif', 'Notifications']]],
+  ['App', '', [['aapp', 'App name and logo']]], ['Database', '', [['adb', 'Database']]], ['Backup', '', [['abk', 'Export and import']]], ['Admin', '', [['aacct', 'Profile'], ['asec', 'Security']]]];
 function go(t) {
-  const menu = IS_ADMIN ? [...MENU, ADMIN_TAB] : MENU;
+  const menu = IS_ADMIN ? ADMIN_MENU : MENU;
   const g = menu.find(m => m[2].some(s => s[0] === t)) || menu[0];
-  if (!g[2].some(s => s[0] === t)) t = 'dash';
+  if (!g[2].some(s => s[0] === t)) t = IS_ADMIN ? 'panel' : 'dash';
   tab = t; lastSub[g[0]] = t; localStorage.setItem('wt_tab', t);
   $('hidebtn').textContent = HIDE ? '🙈' : '👁️'; $('hidebtn').title = HIDE ? 'Show numbers' : 'Hide numbers';
   $('nav').innerHTML = menu.map(([n, i, subs]) => `<button class="${n === g[0] ? 'on' : ''}" onclick="go(lastSub['${n}']||'${subs[0][0]}')"><i>${i}</i>${n}</button>`).join('')
@@ -1626,7 +2212,11 @@ function go(t) {
   $('view').innerHTML = (t === 'dash' ? '' : `<h2 class="ptitle">${g[0]}</h2>`) + sub + V[t]();
   if (t === 'dash') drawCharts();
   if (t === 'assets') assetKind($('af2'));
-  if (t === 'panel') adminLoad();
+  document.body.classList.toggle('adm', IS_ADMIN);
+  $('themebtn').textContent = IS_ADMIN ? 'Theme' : '🌓'; $('lockbtn').textContent = IS_ADMIN ? 'Lock' : '🔒';
+  if (IS_ADMIN) idleArm();
+  if (IS_ADMIN && !otpGuard()) adminAfter(t);
+  applyBrand();
 }
 
 /* ---------- home: greeting + shortcuts above the dashboard ---------- */
@@ -1649,7 +2239,7 @@ async function toggleBio() {
   const d = DEV();
   if (d.bio) { d.bio = null; setDev(d) }
   else { try { await enrollBio() } catch (e) { toast('Fingerprint was not turned on') } }
-  go('admin');
+  go(IS_ADMIN ? 'asec' : 'admin');
 }
 let BIO_OK = false; bioAvailable().then(v => BIO_OK = v);
 const chipList = (k, l) => `<div class="card"><h3>${l}</h3><div class="chips">${S[k].map((c, i) => `<span class="chip">${esc(c)}
@@ -1666,9 +2256,9 @@ V.admin = () => { const d = DEV() || {}; return `<div class="grid">
     <p class="mut">🔐 Your data is encrypted on this device with ML-KEM-768 (post-quantum) and AES-256 before it is saved.</p>
     <div class="bar2"><button class="btn ghost" onclick="showSetPin()">Change PIN</button>
     ${d.bio || BIO_OK ? `<button class="btn ghost" onclick="toggleBio()">${d.bio ? 'Turn off fingerprint' : 'Turn on fingerprint'}</button>` : ''}</div>
-    <details><summary>Change password</summary><form onsubmit="return changePassword(event)" style="margin-top:8px"><input id="opw" type="password" placeholder="Current password" autocomplete="current-password" required><input id="npw" type="password" minlength="8" placeholder="New password" autocomplete="new-password" required><input id="npw2" type="password" minlength="8" placeholder="Confirm password" autocomplete="new-password" required><button class="btn">Update</button></form><div id="pwmsg" class="mut"></div></details>
+    <details><summary>Change password</summary><form onsubmit="return changePassword(event)" style="margin-top:8px"><input id="opw" type="password" placeholder="Current password" autocomplete="current-password" required><input id="npw" type="password" minlength="10" placeholder="New password" autocomplete="new-password" required><input id="npw2" type="password" minlength="10" placeholder="Confirm password" autocomplete="new-password" required><button class="btn">Update</button></form><div id="pwmsg" class="mut"></div></details>
     <p><button class="btn ghost" onclick="removeDevice()">Sign out &amp; remove from this device</button></p></div>
-  </div><p class="mut">FinRec · Designed and developed by Dot &amp; Dash Webcraft</p>` };
+  </div><p class="mut">${esc(APP.name)} · Designed and developed by Dot &amp; Dash Webcraft</p>` };
 
 V.cats = () => `<div class="grid">${chipList('cats', 'Categories (income &amp; expenses)')}${chipList('classes', 'Asset classes')}</div>`;
 
@@ -1693,10 +2283,11 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { qc(); smc() }
   if (e.key === 'n' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && $('qm').classList.contains('hide')) { e.preventDefault(); qe() }
 });
+loadBrand();
 document.documentElement.dataset.accent = localStorage.getItem('wt_accent') || 'indigo';
 document.documentElement.dataset.theme = localStorage.getItem('wt_theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
 if (!CONFIGURED) { screen('signup'); say(window.firebase ? 'Setup needed: paste your Firebase settings into firebase-config.js.' : 'Could not load Firebase. Check the internet connection.') }
-else if (!window.isSecureContext) { screen('signup'); say('Open FinRec over https (or localhost). Encryption does not work from a plain file.') }
+else if (!window.isSecureContext) { screen('signup'); say('Open ' + APP.name + ' over https (or localhost). Encryption does not work from a plain file.') }
 else if (DEV()) showUnlock();
 else screen('signup');
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
